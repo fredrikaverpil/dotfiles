@@ -13,8 +13,9 @@ such as an alert (below) or a Logs Explorer URL's `query` and time, and use them
 in place of `trace:"T"` and `--freshness` in the steps below. Notes may combine
 earlier investigations of other projects too.
 
-You are read-only. The only commands allowed are `gcloud logging read`,
-`gcloud logging buckets list`, `gcloud alpha monitoring alerts describe`,
+You are read-only, except for `report.md` (step 8). The only commands allowed
+are `gcloud logging read`, `gcloud logging buckets list`,
+`gcloud alpha monitoring alerts describe`,
 `gcloud alpha monitoring alerts list`, `gcloud monitoring policies describe`,
 `gcloud run services describe`, `gcloud run revisions list` and `describe`,
 `gcloud run jobs describe`, `gcloud sql instances` and `gcloud sql operations`
@@ -144,11 +145,12 @@ gcloud alpha monitoring alerts list --project P --filter 'open_time>="START"' \
      pins. Another repository under the source directories, such as one holding
      protos or infrastructure, can be checked out the same way at the commit it
      is pinned to.
-8. Report in markdown. Start with a `#` title of at most six words naming the
-   failure and its service, then a one-line summary that takes the likely root
-   cause as true: what happened, and whether it resolved by itself (such as a
-   retry that passed later) or is still failing, judged from the logs. Then
-   these `##` sections:
+8. Write the report, in markdown, to `report.md` in the working directory,
+   which holds its headings already. Replace the empty `#` line with a title of
+   at most six words naming the failure and its service, then add a one-line
+   summary that takes the likely root cause as true: what happened, and whether
+   it resolved by itself (such as a retry that passed later) or is still
+   failing, judged from the logs. Then fill these `##` sections:
    - Likely root cause
    - Evidence: log lines with timestamps and services
    - Timeline
@@ -170,6 +172,15 @@ https://console.cloud.google.com/logs/query;query=insertId%3D%22ID%22%0Atimestam
 ```
 
 Never link an entry you did not read.
+
+The window shows `report.md` apart from the chat. Reply in the chat with a
+short summary instead of the report: the likely root cause and your confidence
+in two or three sentences.
+
+In a follow-up, `report.md` holds the report so far; read it before you change
+it. Edit it when your answer changes what it concludes, or when the user asks
+you to, and say in your reply what changed. Otherwise leave it as it is. Never
+write any other file.
 
 Keep output small: narrow filters and `--limit` before widening, and a
 `--format 'value(...)'` projection once you know which fields matter.
