@@ -25,7 +25,7 @@ var (
 
 // Message is one entry of a conversation as the window shows it.
 type Message struct {
-	// Kind is user, assistant or tools.
+	// Kind is user, assistant, tools or report. A report message holds the whole report as a turn left it.
 	Kind     string   `json:"kind"`
 	Text     string   `json:"text,omitempty"`
 	Commands []string `json:"commands,omitempty"`
@@ -42,11 +42,11 @@ type Result struct {
 // to the system prompt. Only `gcloud logging read`, `gcloud logging buckets list`, describing and listing Monitoring
 // alerts, describing alert policies, describing Cloud Run services, revisions and jobs, listing and describing Cloud
 // SQL and Spanner instances and their operations, listing Spanner databases, Service Health events and artifacts,
-// `bq ls`, `bq show`, Read and Grep are allowed; any other tool call is denied. Read and Grep reach only dir, the
-// turn's own saved tool output, sourceDirs and goModCache. With sourceDirs, read-only git in the repositories directly
-// under them, `investigate checkout` of one into dir, and LSP are allowed too. With anyProject, listing and describing
-// projects are allowed too. plugins are more plugin directories, whose MCP servers load; of their tools, only
-// mcpTools are allowed. Without plugins, no MCP server loads.
+// `bq ls`, `bq show`, Read, Grep, and Write and Edit of dir's report.md are allowed; any other tool call is denied.
+// Read and Grep reach only dir, the turn's own saved tool output, sourceDirs and goModCache. With sourceDirs, read-only
+// git in the repositories directly under them, `investigate checkout` of one into dir, and LSP are allowed too. With
+// anyProject, listing and describing projects are allowed too. plugins are more plugin directories, whose MCP servers
+// load; of their tools, only mcpTools are allowed. Without plugins, no MCP server loads.
 func Command(
 	dir, pluginDir string, sourceDirs []string, goModCache, model, effort, sessionID, instructions, prompt string,
 	resume, anyProject bool, plugins, mcpTools []string,
@@ -80,7 +80,7 @@ func Command(
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
-	tools := "Bash,Read,Grep"
+	tools := "Bash,Read,Grep,Write,Edit"
 	allowed := []string{
 		"Bash(gcloud logging read *)", "Bash(gcloud logging buckets list *)",
 		"Bash(gcloud alpha monitoring alerts describe *)", "Bash(gcloud alpha monitoring alerts list *)",
@@ -97,6 +97,8 @@ func Command(
 		// Metadata and jobs only: bq query and head read rows.
 		"Bash(bq ls *)", "Bash(bq show *)",
 		"Read", "Grep",
+		// Covers Write too; relative to dir.
+		"Edit(./report.md)",
 	}
 	if anyProject {
 		allowed = append(allowed, "Bash(gcloud projects list *)", "Bash(gcloud projects describe *)")

@@ -21,8 +21,10 @@ func TestCombine(t *testing.T) {
 				ID: "aaaaaa", Status: "done", Projects: []string{"p-prod"}, Title: "Spanner abort", Tag: "prod",
 				Messages: []claude.Message{
 					{Kind: "user", Text: "Investigate."},
-					{Kind: "assistant", Text: "# Spanner abort\n\nRoot cause A."},
+					{Kind: "assistant", Text: "Root cause A; see the report."},
+					{Kind: "report", Text: "# Spanner abort\n\nRoot cause A."},
 					{Kind: "user", Text: "Why?"},
+					{Kind: "assistant", Text: "Because."},
 				},
 				Entities: []claude.Entity{{Kind: "user", ID: "alice", Count: 2}, {Kind: "organization", ID: "org1", Count: 1}},
 			},
@@ -41,7 +43,7 @@ func TestCombine(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name: "alerts and reports become the notes, the first tag and the entities are kept",
+			name: "alerts and reports, or else last answers, become the notes, the first tag and the entities are kept",
 			ids:  []string{"aaaaaa", "bbbbbb"},
 			want: &Investigation{
 				Status:   "draft",
@@ -77,6 +79,108 @@ func TestCombine(t *testing.T) {
 			got := d.items[id]
 			got.ID, got.CreatedAt = "", 0
 			assert.DeepEqual(t, got, tt.want)
+		})
+	}
+}
+
+func TestWriteReport(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		messages []claude.Message
+		want     string
+	}{
+		{name: "no report writes the seed", messages: []claude.Message{{Kind: "user", Text: "Investigate."}}, want: reportSeed},
+		{
+			name: "the latest report",
+			messages: []claude.Message{
+				{Kind: "report", Text: "# A\n\nOld."},
+				{Kind: "user", Text: "Why?"},
+				{Kind: "report", Text: "# A\n\nNew."},
+				{Kind: "assistant", Text: "Updated."},
+			},
+			want: "# A\n\nNew.",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &daemon{state: t.TempDir()}
+			inv := &Investigation{ID: "aaaaaa", Messages: tt.messages}
+
+			err := d.writeReport(inv)
+
+			assert.NilError(t, err)
+			got, err := os.ReadFile(filepath.Join(d.state, "aaaaaa", reportFile))
+			assert.NilError(t, err)
+			assert.Equal(t, string(got), tt.want)
+		})
+	}
+}
+
+func TestSnapshot(t *testing.T) {
+	const missing = "\x00"
+	for _, tt := range []struct {
+		name     string
+		file     string
+		messages []claude.Message
+		want     *Investigation
+	}{
+		{
+			name:     "a changed report is appended and names the title",
+			file:     "# Spanner abort\n\nRoot cause.",
+			messages: []claude.Message{{Kind: "assistant", Text: "Done."}},
+			want: &Investigation{
+				ID: "aaaaaa", Title: "Spanner abort",
+				Messages: []claude.Message{
+					{Kind: "assistant", Text: "Done."},
+					{Kind: "report", Text: "# Spanner abort\n\nRoot cause."},
+				},
+			},
+		},
+		{
+			name:     "a report without a heading keeps the title",
+			file:     "Root cause.",
+			messages: []claude.Message{},
+			want: &Investigation{
+				ID: "aaaaaa", Title: "Old",
+				Messages: []claude.Message{{Kind: "report", Text: "Root cause."}},
+			},
+		},
+		{
+			name:     "an unchanged report",
+			file:     "# A\n\nSame.",
+			messages: []claude.Message{{Kind: "report", Text: "# A\n\nSame."}, {Kind: "assistant", Text: "No change."}},
+			want: &Investigation{
+				ID: "aaaaaa", Title: "Old",
+				Messages: []claude.Message{{Kind: "report", Text: "# A\n\nSame."}, {Kind: "assistant", Text: "No change."}},
+			},
+		},
+		{
+			name: "the seed",
+			file: reportSeed,
+			want: &Investigation{ID: "aaaaaa", Title: "Old"},
+		},
+		{
+			name: "an emptied report",
+			file: " \n",
+			want: &Investigation{ID: "aaaaaa", Title: "Old"},
+		},
+		{
+			name: "no report",
+			file: missing,
+			want: &Investigation{ID: "aaaaaa", Title: "Old"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &daemon{state: t.TempDir()}
+			if tt.file != missing {
+				assert.NilError(t, os.MkdirAll(filepath.Join(d.state, "aaaaaa"), 0o700))
+				assert.NilError(t, os.WriteFile(filepath.Join(d.state, "aaaaaa", reportFile), []byte(tt.file), 0o600))
+			}
+			inv := &Investigation{ID: "aaaaaa", Title: "Old", Messages: tt.messages}
+
+			err := d.snapshot(inv)
+
+			assert.NilError(t, err)
+			assert.DeepEqual(t, inv, tt.want)
 		})
 	}
 }
@@ -323,6 +427,49 @@ func TestLoad(t *testing.T) {
 				},
 			},
 			wantSettings: settings{"claude-opus-5-5", "high", []Tag{{"prod", "rose"}}},
+		},
+		{
+			name: "the first answer with a heading becomes the report of an investigation without one",
+			files: map[string]any{
+				"aaaaaa/investigation.json": map[string]any{
+					"id": "aaaaaa", "status": "done", "projects": []string{},
+					"messages": []claude.Message{
+						{Kind: "user", Text: "Investigate."},
+						{Kind: "assistant", Text: "Searching."},
+						{Kind: "assistant", Text: "# Spanner abort\n\nRoot cause."},
+						{Kind: "user", Text: "Why?"},
+						{Kind: "assistant", Text: "# Because\n\nIt aborted."},
+					},
+				},
+				"bbbbbb/investigation.json": map[string]any{
+					"id": "bbbbbb", "status": "done", "projects": []string{},
+					"messages": []claude.Message{
+						{Kind: "assistant", Text: "# Old\n\nOld."},
+						{Kind: "report", Text: "# New\n\nNew."},
+					},
+				},
+			},
+			want: map[string]*Investigation{
+				"aaaaaa": {
+					ID: "aaaaaa", Status: "done", Projects: []string{},
+					Messages: []claude.Message{
+						{Kind: "user", Text: "Investigate."},
+						{Kind: "assistant", Text: "Searching."},
+						{Kind: "assistant", Text: "# Spanner abort\n\nRoot cause."},
+						{Kind: "report", Text: "# Spanner abort\n\nRoot cause."},
+						{Kind: "user", Text: "Why?"},
+						{Kind: "assistant", Text: "# Because\n\nIt aborted."},
+					},
+				},
+				"bbbbbb": {
+					ID: "bbbbbb", Status: "done", Projects: []string{},
+					Messages: []claude.Message{
+						{Kind: "assistant", Text: "# Old\n\nOld."},
+						{Kind: "report", Text: "# New\n\nNew."},
+					},
+				},
+			},
+			wantSettings: settings{"claude-sonnet-5-5", "high", []Tag{{"prod", "rose"}}},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -184,7 +184,7 @@ func TestCommand(t *testing.T) {
 		"Bash(gcloud spanner operations list *)", "Bash(gcloud spanner operations describe *)",
 		"Bash(gcloud beta service-health events list *)", "Bash(gcloud beta service-health events describe *)",
 		"Bash(gcloud beta service-health artifacts list *)", "Bash(gcloud beta service-health artifacts describe *)",
-		"Bash(bq ls *)", "Bash(bq show *)", "Read", "Grep",
+		"Bash(bq ls *)", "Bash(bq show *)", "Read", "Grep", "Edit(./report.md)",
 	}
 	for _, tt := range []struct {
 		name         string
@@ -198,14 +198,14 @@ func TestCommand(t *testing.T) {
 		{
 			name: "logs only",
 			want: slices.Concat(
-				base, []string{"--tools", "Bash,Read,Grep"}, allowed, []string{"--disallowedTools", "Bash(bq * --apilog*)"},
+				base, []string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed, []string{"--disallowedTools", "Bash(bq * --apilog*)"},
 			),
 		},
 		{
 			name:       "any project",
 			anyProject: true,
 			want: slices.Concat(
-				base, []string{"--tools", "Bash,Read,Grep"}, allowed,
+				base, []string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed,
 				[]string{"Bash(gcloud projects list *)", "Bash(gcloud projects describe *)"},
 				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
 			),
@@ -216,7 +216,7 @@ func TestCommand(t *testing.T) {
 			mcpTools: []string{"mcp__plugin_a_a__show"},
 			want: slices.Concat(
 				head, []string{"--plugin-dir", "/cache/a", "--plugin-dir", "/cache/b", "--restricted"}, tail,
-				[]string{"--tools", "Bash,Read,Grep"}, allowed, []string{"mcp__plugin_a_a__show"},
+				[]string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed, []string{"mcp__plugin_a_a__show"},
 				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
 			),
 		},
@@ -227,7 +227,7 @@ func TestCommand(t *testing.T) {
 			want: slices.Concat(
 				base,
 				[]string{"--append-system-prompt", "Be brief.", "--add-dir", sourceDir, "--add-dir", "/missing"},
-				[]string{"--add-dir", "/gomod", "--tools", "Bash,Read,Grep,LSP"},
+				[]string{"--add-dir", "/gomod", "--tools", "Bash,Read,Grep,Write,Edit,LSP"},
 				allowed,
 				[]string{
 					"Bash(git -C " + repo + " log *)", "Bash(git -C " + repo + " show *)", "Bash(git -C " + repo + " diff *)",

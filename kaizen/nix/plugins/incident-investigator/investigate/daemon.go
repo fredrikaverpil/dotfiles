@@ -452,7 +452,8 @@ func (d *daemon) branch(src *Investigation, index int, text string) (string, err
 		Entities:   []claude.Entity{},
 	}
 	if index > 0 {
-		inv.Title, inv.Entities = src.Title, slices.Clone(src.Entities)
+		inv.Title = cmp.Or(claude.Title(currentReport(inv.Messages)), src.Title)
+		inv.Entities = slices.Clone(src.Entities)
 	}
 	prompt := text
 	if index > 0 {
@@ -511,10 +512,77 @@ func summarize(inv *Investigation) string {
 	if notes := strings.TrimSpace(inv.Notes); notes != "" {
 		fmt.Fprintf(&b, "\nNotes:\n%s\n", notes)
 	}
-	if i := lastAssistant(inv.Messages); i >= 0 {
-		fmt.Fprintf(&b, "\nReport:\n%s\n", inv.Messages[i].Text)
+	report := currentReport(inv.Messages)
+	if i := lastAssistant(inv.Messages); report == "" && i >= 0 {
+		report = inv.Messages[i].Text
+	}
+	if report != "" {
+		fmt.Fprintf(&b, "\nReport:\n%s\n", report)
 	}
 	return b.String()
+}
+
+// reportFile is the report a run keeps in its dir.
+const reportFile = "report.md"
+
+// reportSeed is what report.md holds before a run writes it: the sections instructions.md asks for.
+const reportSeed = "# \n\n## Likely root cause\n\n## Evidence\n\n## Timeline\n\n## Deployed version\n\n## Remediation\n\n" +
+	"## Confidence\n\n## What could not be determined\n"
+
+// currentReport is the latest report message's text, "" without one.
+func currentReport(msgs []claude.Message) string {
+	for _, m := range slices.Backward(msgs) {
+		if m.Kind == "report" {
+			return m.Text
+		}
+	}
+	return ""
+}
+
+// writeReport sets report.md to inv's report, or to the seed without one.
+func (d *daemon) writeReport(inv *Investigation) error {
+	dir := d.dir(inv.ID)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("write report: %v", err)
+	}
+	text := cmp.Or(currentReport(inv.Messages), reportSeed)
+	if err := os.WriteFile(filepath.Join(dir, reportFile), []byte(text), 0o600); err != nil {
+		return fmt.Errorf("write report: %v", err)
+	}
+	return nil
+}
+
+// snapshot appends report.md as a report message when a turn changed it, and takes the title from its heading.
+func (d *daemon) snapshot(inv *Investigation) error {
+	data, err := os.ReadFile(filepath.Join(d.dir(inv.ID), reportFile))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read report: %v", err)
+	}
+	text := string(data)
+	if strings.TrimSpace(text) == "" || text == cmp.Or(currentReport(inv.Messages), reportSeed) {
+		return nil
+	}
+	inv.Messages = append(inv.Messages, claude.Message{Kind: "report", Text: text})
+	if title := claude.Title(text); title != "" {
+		inv.Title = title
+	}
+	return nil
+}
+
+// migrateReport makes the first assistant message that starts with a `#` heading the report of msgs without one.
+func migrateReport(msgs []claude.Message) []claude.Message {
+	if currentReport(msgs) != "" {
+		return msgs
+	}
+	for i, m := range msgs {
+		if m.Kind == "assistant" && strings.HasPrefix(m.Text, "# ") {
+			return slices.Insert(msgs, i+1, claude.Message{Kind: "report", Text: m.Text})
+		}
+	}
+	return msgs
 }
 
 func lastAssistant(msgs []claude.Message) int {
@@ -537,6 +605,9 @@ func mergeEntity(entities []claude.Entity, e claude.Entity) []claude.Entity {
 }
 
 func (d *daemon) begin(inv *Investigation, prompt string, resume bool) error {
+	if err := d.writeReport(inv); err != nil {
+		return err
+	}
 	inv.Status, inv.Error, inv.FinishedAt = "running", "", 0
 	inv.ClaudeConfigDir = d.claudeConfigDir
 	d.turns[inv.ID] = &turn{}
@@ -586,6 +657,10 @@ func (d *daemon) runTurn(id, sessionID, model, effort, prompt string, resume, an
 		inv.Status, inv.Error = "failed", err.Error()
 	default:
 		inv.Status = "done"
+	}
+	// A failed or cancelled turn may have changed the report too.
+	if err := d.snapshot(inv); err != nil {
+		d.logger.Warn("snapshot report", "id", id, "error", err)
 	}
 	if err := d.save(inv); err != nil {
 		d.logger.Error("save investigation", "id", id, "error", err)
@@ -793,6 +868,7 @@ func (d *daemon) load() error {
 		if inv.Projects == nil {
 			inv.Projects = []string{}
 		}
+		inv.Messages = migrateReport(inv.Messages)
 		if inv.EnvHint != "" {
 			inv.Tag, inv.EnvHint = cmp.Or(inv.Tag, inv.EnvHint), ""
 		}
