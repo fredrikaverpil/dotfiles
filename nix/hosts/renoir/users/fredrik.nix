@@ -21,7 +21,10 @@ in
     })) { })
   ];
 
-  llmAgents = [ "antigravity-cli" ];
+  llmAgents = [
+    "antigravity-cli"
+    "antigravity-hub"
+  ];
 
   home.file = { };
 
