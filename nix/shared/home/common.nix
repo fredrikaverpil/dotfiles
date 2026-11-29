@@ -73,6 +73,7 @@ in
       git-lfs
       htop
       jq
+      mosh
       stow # GNU Stow for dotfile management
       tmux
       tree
