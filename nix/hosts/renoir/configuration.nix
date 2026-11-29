@@ -76,5 +76,6 @@
     lutris # Battle.net and other non-Steam launchers.
     darktable
     lightcraft # Lags upstream; see kaizen/docs/issues.md.
+    (callPackage ./proton-lumo/package.nix { }) # Not in nixpkgs; see kaizen/docs/issues.md.
   ];
 }
