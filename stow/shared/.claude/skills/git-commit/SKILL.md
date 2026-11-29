@@ -40,10 +40,12 @@ Write commit messages following the Conventional Commits specification.
 
 1. Use imperative mood in description ("add feature" not "added feature")
 2. Do not end description with a period
-3. Keep description under 72 characters
+3. Keep the commit title under 72 characters.
 4. Separate subject from body with a blank line
-5. Use the body to explain intent, nuances, gotchas, or background behind the
-   change — not a paraphrase of the diff
+5. Use the body to explain motivation, intent, nuances, gotchas, or background
+   behind the change — not a paraphrase of the diff. Do not rely on that
+   additional details can live in a separate ticket/issue somewhere. Make the
+   commit body paint the whole picture.
 6. If the repo is private, ask me for the Linear issue number before committing.
    If there is a Linear issue, include it as the last line in the commit body,
    with a Linear-compatible
