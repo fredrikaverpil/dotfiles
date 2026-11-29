@@ -221,6 +221,22 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
   the directory.
 
+### hadolint fails to build on unstable
+
+- **Symptom:** unstable's `haskellPackages.spdx` 1.1.0.1 fails to configure:
+  its `Cabal-syntax` bounds exclude the 3.14 that ships with GHC 9.12, the
+  default since
+  [NixOS/nixpkgs#521260](https://github.com/NixOS/nixpkgs/pull/521260).
+  `hadolint` depends on it.
+- **Workaround:** `stable.hadolint` in
+  [`nix/shared/toolchain.nix`](../../nix/shared/toolchain.nix).
+- **Upstream:**
+  [NixOS/nixpkgs#594855](https://github.com/NixOS/nixpkgs/issues/594855).
+- **Status:** open.
+- **Drop when:** the issue closes and
+  `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hadolint'`
+  succeeds; then restore `hadolint` in the toolchain.
+
 ### Neovim override
 
 - **Override:** `neovim-unwrapped` pinned to 0.12.6 in
