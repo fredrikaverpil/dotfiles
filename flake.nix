@@ -31,7 +31,7 @@
     # do not pull duplicate nixpkgs closures.
     #
     # Version alignment references:
-    # - home-manager releases: https://github.com/nix-community/home-manager/releases
+    # - home-manager releases (release-* branches): https://github.com/nix-community/home-manager/branches/all?query=release-
     # - Darwin state versions: https://github.com/LnL7/nix-darwin/blob/master/modules/system/default.nix
 
     # Nixpkgs channels
