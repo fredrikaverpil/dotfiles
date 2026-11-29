@@ -1,45 +1,57 @@
-{ inputs, ... }: {
+{ inputs, ... }:
+let
+  nixosChannels = {
+    stable = inputs.nixos-stable;
+    unstable = inputs.nixos-unstable;
+  };
+  darwinChannels = {
+    stable = inputs.nixpkgs-stable;
+    unstable = inputs.nixpkgs-unstable;
+  };
+in
+{
   mkDarwin =
-    { configPath, ... }:
-    inputs.nix-darwin.lib.darwinSystem {
-      specialArgs = { inherit inputs; };
+    {
+      configPath,
+      nix-darwin,
+      home-manager,
+    }:
+    nix-darwin.lib.darwinSystem {
+      specialArgs = {
+        inherit inputs;
+        channels = darwinChannels;
+      };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
-        inputs.home-manager-unstable.darwinModules.home-manager # unstable pkgs
+        home-manager.darwinModules.home-manager
         ./users.nix
         ../shared/system/darwin.nix
         ../shared/system/common.nix
         configPath
-      ]
-      ++ (
-        if builtins.pathExists (builtins.dirOf configPath + "/home.nix") then
-          [ (builtins.dirOf configPath + "/home.nix") ]
-        else
-          [ ]
-      );
+      ];
     };
 
-  # Standard NixOS systems (x86_64, regular ARM, etc.)
-  # Built from nixpkgs-unstable; set `nixpkgs.hostPlatform` in the host's
-  # configuration.nix, the same way mkRpiNixos hosts do.
+  # Standard NixOS systems (x86_64, regular ARM, etc.).
+  # Set `nixpkgs.hostPlatform` in the host's configuration.nix.
   mkNixos =
-    { configPath, ... }:
-    inputs.nixpkgs-unstable.lib.nixosSystem {
-      specialArgs = { inherit inputs; };
+    {
+      configPath,
+      nixpkgs,
+      home-manager,
+    }:
+    nixpkgs.lib.nixosSystem {
+      specialArgs = {
+        inherit inputs;
+        channels = nixosChannels;
+      };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
-        inputs.home-manager-unstable.nixosModules.home-manager
+        home-manager.nixosModules.home-manager
         ./users.nix
         ../shared/system/common.nix
         ../shared/system/linux.nix
         configPath
       ]
-      ++ (
-        if builtins.pathExists (builtins.dirOf configPath + "/home.nix") then
-          [ (builtins.dirOf configPath + "/home.nix") ]
-        else
-          [ ]
-      )
       ++ (
         if builtins.pathExists (builtins.dirOf configPath + "/hardware-configuration.nix") then
           [ (builtins.dirOf configPath + "/hardware-configuration.nix") ]
@@ -48,28 +60,27 @@
       );
     };
 
+  # Raspberry Pi NixOS systems anchored to nixos-raspberrypi's pinned nixpkgs.
   mkRpiNixos =
-    { configPath, ... }:
-    inputs.nixos-raspberrypi.lib.nixosSystemFull {
+    {
+      configPath,
+      nixos-raspberrypi,
+      home-manager,
+    }:
+    nixos-raspberrypi.lib.nixosSystemFull {
       specialArgs = {
-        inherit inputs;
-        nixos-raspberrypi = inputs.nixos-raspberrypi;
+        inherit inputs nixos-raspberrypi;
+        channels = nixosChannels;
       };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
         inputs.disko.nixosModules.disko
-        inputs.home-manager-rpi.nixosModules.home-manager # follows nixos-raspberrypi's nixpkgs
+        home-manager.nixosModules.home-manager
         ./users.nix
         ../shared/system/common.nix
         ../shared/system/linux.nix
         configPath
       ]
-      ++ (
-        if builtins.pathExists (builtins.dirOf configPath + "/home.nix") then
-          [ (builtins.dirOf configPath + "/home.nix") ]
-        else
-          [ ]
-      )
       ++ (
         if builtins.pathExists (builtins.dirOf configPath + "/hardware-configuration.nix") then
           [ (builtins.dirOf configPath + "/hardware-configuration.nix") ]

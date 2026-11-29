@@ -116,7 +116,8 @@ are wired up in `stow/shared/.config/nvim-fredrik/plugin/conform.lua`.
 
 ## Gotchas
 
-- **Neovim comes from nixpkgs-unstable**, declared per host in
+- **Neovim comes from the platform's unstable channel** (`channels.unstable`:
+  `nixos-unstable` on NixOS, `nixpkgs-unstable` on Darwin), declared per host in
   `nix/hosts/<host>/users/fredrik.nix`. For a release nixpkgs lacks, override
   `neovim-unwrapped` and rewrap it with `wrapNeovim`
 - **Upstream workarounds are tracked** in `kaizen/docs/issues.md`: a patch,

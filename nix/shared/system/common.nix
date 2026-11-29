@@ -2,7 +2,7 @@
 # across all hosts (macOS and Linux).
 {
   pkgs,
-  inputs,
+  channels,
   ...
 }:
 {
@@ -18,11 +18,11 @@
   nix.registry = {
     n.to = {
       type = "path";
-      path = inputs.nixpkgs;
+      path = channels.stable;
     };
     u.to = {
       type = "path";
-      path = inputs.nixpkgs-unstable;
+      path = channels.unstable;
     };
   };
 }

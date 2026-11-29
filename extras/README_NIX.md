@@ -49,14 +49,15 @@ home-manager (`home-manager-rpi`) and disko all follow the nixpkgs pinned by
 that flake, so Darwin-motivated input updates cannot move the Pi, and kernel
 builds hit the nixos-raspberrypi.cachix.org binary cache.
 
-| Component    | macOS Source           | Raspberry Pi Source                       | Rationale                            |
-| ------------ | ---------------------- | ----------------------------------------- | ------------------------------------ |
-| nixpkgs      | nixpkgs-unstable       | nixos-raspberrypi's pin (nixos-25.11)     | macOS: latest, Pi: one version anchor |
-| home-manager | master (unstable)      | release-25.11 (matches the pin)           | macOS: latest, Pi: one version anchor |
-| nix-darwin   | master (uses unstable) | -                                         | Always latest features               |
+| Component    | NixOS Desktops    | macOS                  | Raspberry Pi                              | Rationale                               |
+| ------------ | ----------------- | ---------------------- | ----------------------------------------- | --------------------------------------- |
+| nixpkgs      | nixos-unstable    | nixpkgs-unstable       | nixos-raspberrypi's pin (nixos-26.05)     | Desktops: latest, Pi: one version anchor |
+| home-manager | master (unstable) | master (unstable)      | release-26.05 (matches the pin)           | Desktops: latest, Pi: one version anchor |
+| nix-darwin   | -                 | master (uses unstable) | -                                         | Always latest features                  |
 
-The stable `nixpkgs` input (nixos-26.05) is only used for the Linux
-formatters and the `n` registry shortcut — not for any system.
+The stable inputs (`nixos-stable` on Linux, `nixpkgs-stable` on macOS — both on
+26.05) provide stable package fallbacks (e.g. in `nix/shared/toolchain.nix`) and
+the `n` registry shortcut.
 
 RPi bootloader note: `nixos-raspberrypi` deprecates `kernelboot` in favor
 of the newer generational `kernel` bootloader. `rpi5-homelab` currently
@@ -84,8 +85,8 @@ By default, rebuilding is "reproducible" and uses the locked `flake.lock`.
 Update inputs explicitly, then rebuild:
 
 ```sh
-# Update unstable/Darwin-related inputs, then rebuild
-nix flake update nixpkgs-unstable nix-darwin home-manager-unstable llm-agents
+# Update unstable NixOS/Darwin inputs, then rebuild
+nix flake update nixos-unstable nixpkgs-unstable nix-darwin home-manager-unstable llm-agents
 
 # Update ALL inputs, then rebuild
 nix flake update
@@ -93,9 +94,8 @@ nix flake update
 # Update only Raspberry Pi-related inputs
 nix flake update nixos-raspberrypi home-manager-rpi disko
 
-# Update only the root stable nixpkgs (Linux formatters + the `n` registry
-# shortcut; not used by any system configuration)
-nix flake update nixpkgs
+# Update only stable nixpkgs (toolchain fallbacks + the `n` registry shortcut)
+nix flake update nixos-stable nixpkgs-stable
 ```
 
 Homebrew is not covered by `flake.lock`. A rebuild only installs and removes

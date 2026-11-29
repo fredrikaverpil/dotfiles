@@ -234,14 +234,14 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [NixOS/nixpkgs#594855](https://github.com/NixOS/nixpkgs/issues/594855).
 - **Status:** open.
 - **Drop when:** the issue closes and
-  `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hadolint'`
+  `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixos-unstable.legacyPackages.x86_64-linux.hadolint'`
   succeeds; then restore `hadolint` in the toolchain.
 
-### Home Manager master lags nixpkgs-unstable
+### Home Manager master lags unstable
 
-- **Symptom:** `home-manager-unstable` (`master`, release 26.11) follows
-  `nixpkgs-unstable`, which moved to 27.05. Every unstable host's Home Manager
-  evaluation warns
+- **Symptom:** `home-manager-unstable` (`master`, release 26.11) tracks
+  unstable (`nixos-unstable` on Linux, `nixpkgs-unstable` on Darwin), which
+  moved to 27.05. Every unstable host's Home Manager evaluation warns
   `You are using Home Manager version 26.11 and Nixpkgs version 27.05`. Modules
   may reference renamed or removed nixpkgs options and packages until Home
   Manager catches up.

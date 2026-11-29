@@ -2,11 +2,11 @@
   config,
   pkgs,
   lib,
-  inputs,
+  channels,
   ...
 }:
 let
-  unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 in
 {
   imports = [

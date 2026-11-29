@@ -2,11 +2,11 @@
   config,
   lib,
   pkgs,
-  inputs,
+  channels,
   ...
 }:
 let
-  unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 
   llama-router = pkgs.writeShellApplication {
     name = "llama-router";

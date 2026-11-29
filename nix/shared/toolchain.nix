@@ -1,6 +1,6 @@
 # The shared development toolchain, injected into Neovim, Claude Code and agy by
 # their wrappers (stow/shared/.shell/bin/) and exposed as the `dev` devshell
-# (flake.nix). Kept off the shell PATH; updated by `nix flake update`.
+# (nix/devshells.nix). Kept off the shell PATH; updated by `nix flake update`.
 #
 # A project overrides a tool in its own mise.toml, whose shims come ahead of
 # this list; a shim for a tool the project does not pin falls through to it.

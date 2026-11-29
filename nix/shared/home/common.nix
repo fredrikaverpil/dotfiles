@@ -3,12 +3,12 @@
   config,
   lib,
   pkgs,
-  inputs,
+  channels,
   ...
 }:
 let
-  stable = inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-  unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  stable = channels.stable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
 in
 {
   imports = [

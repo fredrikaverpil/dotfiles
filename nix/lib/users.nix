@@ -5,6 +5,7 @@
   pkgs,
   lib,
   inputs,
+  channels,
   ...
 }:
 {
@@ -93,8 +94,8 @@
       username: userConfig: if userConfig.homeConfig != null then import userConfig.homeConfig else { }
     ) config.host.users;
 
-    # Pass flake inputs to home-manager modules.
-    home-manager.extraSpecialArgs = { inherit inputs; };
+    # Pass flake inputs and platform nixpkgs channels to home-manager modules.
+    home-manager.extraSpecialArgs = { inherit inputs channels; };
 
     # Note: Darwin's system.primaryUser is set by the Darwin system configuration
     # Note: Linux-specific security settings are handled in shared/system/linux.nix
