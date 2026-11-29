@@ -221,28 +221,6 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
   the directory.
 
-### Git's three-way merge overflows the heap
-
-- **Symptom:**
-  [CVE-2026-105437](https://nvd.nist.gov/vuln/detail/CVE-2026-105437) (CVSS
-  7.5): a committed `.gitattributes` with a huge `conflict-marker-size`
-  overflows a 32-bit size in `xdiff`'s merge logic. Running `git merge`,
-  `rebase`, `cherry-pick`, or `merge-tree` on untrusted branches can crash Git
-  or corrupt its heap with attacker-controlled data.
-- **Workaround:** None globally. Upstream's mitigation
-  (`* conflict-marker-size=7` in `.git/info/attributes`) applies per repository
-  only, because a global `core.attributesFile` has lower precedence than an
-  in-tree `.gitattributes`.
-- **Upstream:** Fixed in
-  [v2.56.1](https://github.com/git/git/blob/v2.56.1/Documentation/RelNotes/2.56.1.adoc)
-  alongside five other CVEs; merged into nixpkgs `staging` via
-  [NixOS/nixpkgs#586339](https://github.com/NixOS/nixpkgs/pull/586339)
-  (2026-11-10).
-- **Status:** released in 2.56.1; `nixpkgs-unstable` and the flake pin are on
-  2.56.0.
-- **Drop when:** `nix eval --raw .#nixosConfigurations.<host>.pkgs.git.version`
-  reports 2.56.1 or later.
-
 ### Neovim override
 
 - **Override:** `neovim-unwrapped` pinned to 0.12.6 in
