@@ -237,6 +237,23 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs-unstable.legacyPackages.x86_64-linux.hadolint'`
   succeeds; then restore `hadolint` in the toolchain.
 
+### Home Manager master lags nixpkgs-unstable
+
+- **Symptom:** `home-manager-unstable` (`master`, release 26.11) follows
+  `nixpkgs-unstable`, which moved to 27.05. Every unstable host's Home Manager
+  evaluation warns
+  `You are using Home Manager version 26.11 and Nixpkgs version 27.05`. Modules
+  may reference renamed or removed nixpkgs options and packages until Home
+  Manager catches up.
+- **Workaround:** None; the warning is left on (`home.enableNixpkgsReleaseCheck`
+  stays `true`) so the mismatch stays visible.
+- **Upstream:**
+  [nix-community/home-manager#10231](https://github.com/nix-community/home-manager/issues/10231).
+- **Status:** open.
+- **Drop when:**
+  `nix eval --json .#nixosConfigurations.renoir.config.home-manager.users.fredrik.warnings`
+  no longer lists the mismatch after `nix flake update home-manager-unstable`.
+
 ### Neovim override
 
 - **Override:** `neovim-unwrapped` pinned to 0.12.6 in
