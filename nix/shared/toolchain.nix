@@ -42,7 +42,7 @@ with unstable;
   gopls # go
   gotestsum # go (neotest)
   graphql-language-service-cli # graphql
-  stable.hadolint # docker; unstable fails to build (kaizen/docs/issues.md)
+  # stable.hadolint # docker; fails to build on unstable and stable (kaizen/docs/issues.md)
   impl # go (go-impl.nvim)
   vscode-langservers-extracted # json (json-lsp)
   lua-language-server # lua
