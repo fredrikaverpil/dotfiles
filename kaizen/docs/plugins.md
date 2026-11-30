@@ -39,11 +39,11 @@ should not add one: give its shell plugin a bar indicator instead.
   file (in alphabetical order), the shell loads `plugins/<name>/Plugin.qml` if
   its manifest is valid, and reacts when config files are added or removed. The
   JSONC file holds the plugin's configuration (`{}` if none is needed), exposed
-  to the plugin as `config` and updated live on save. Generic plugins live
-  under `plugins/<name>/` in the shell tree; host-specific plugins live under
-  `~/.config/kaizen/plugins/<name>/`. Having the same plugin name in both
-  places—or in neither—prevents it from loading. Both locations can
-  `import qs.Ui`, which resolves to the shell tree's `Ui/`.
+  to the plugin as `config` and updated live on save. Generic plugins live under
+  `plugins/<name>/` in the shell tree; host-specific plugins live under
+  `~/.config/kaizen/plugins/<name>/`, stowed from the host's Stow tree. Having
+  the same plugin name in both places—or in neither—prevents it from loading.
+  Both locations can `import qs.Ui`, which resolves to the shell tree's `Ui/`.
 - **Manifest:** Each plugin requires a `plugins/<name>/plugin.json` manifest:
 
   ```json
@@ -79,7 +79,9 @@ should not add one: give its shell plugin a bar indicator instead.
   Generic plugin units live in
   [`kaizen/stow/.config/systemd/user/`](../stow/.config/systemd/user/) with
   `ConditionPathExists=%h/.config/kaizen/plugins/<name>.jsonc` so they only run
-  where enabled; host-only units live in `stow/host/<host>/`.
+  where enabled; host-only units live in the host's Stow tree,
+  `stow/host/<host>/` or a private submodule's
+  `nix/hosts/<host>/<submodule>/stow/`.
 - **Notification rules:** A host's notification rules can add buttons that
   invoke a plugin's commands on another app's notifications (see
   [`features.md`](features.md) › Notifications › Rules).
@@ -118,11 +120,12 @@ should not add one: give its shell plugin a bar indicator instead.
 ## Developing one
 
 Quickshell only watches files imported by `shell.qml`, not plugins. Apply
-plugin edits with `kaizen reload`, which also prints any QML errors. `qml-lint`
-and `qml-format` check all plugins, including host plugins under
-`stow/host/*/.config/kaizen/plugins/`; `qml-test` runs `tst_*.qml` tests in the
-shell tree's `plugins/` directory. A tray plugin's user unit starts with the
-session once enabled via a `.wants/` symlink.
+plugin edits with `kaizen reload`, which also prints any QML errors. `qml-lint`,
+`qml-format`, `qml-test` and `requires-check` cover all plugins, including host
+plugins under `stow/host/*/.config/kaizen/plugins/` and a checked-out private
+submodule's `nix/hosts/*/*/stow/.config/kaizen/plugins/`; `requires-check` also
+reads the units in a host plugin's own Stow tree. A tray plugin's user unit
+starts with the session once enabled via a `.wants/` symlink.
 
 [dcal]: https://github.com/duxlabs-dev/dux-calendar
 [StatusNotifierItem]: https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/

@@ -35,12 +35,18 @@ let
           # which change no type.
           quickshell = inputs.nixos-unstable.legacyPackages.x86_64-linux.quickshell;
           # Every kaizen host runs the one tree in kaizen/stow/; a host's
-          # plugins add theirs under stow/host/<host>/.config/kaizen/.
+          # plugins add theirs under .config/kaizen/ in its Stow trees:
+          # stow/host/<host>/ and a private submodule's
+          # nix/hosts/<host>/<submodule>/stow/. hostPlugins lists their
+          # directories; an absent submodule adds none.
           task =
             name: text:
             pkgs.writeShellScriptBin name ''
               set -e
-              cd "$(git rev-parse --show-toplevel)/kaizen/stow/.config/quickshell/kaizen"
+              shopt -s nullglob
+              root=$(git rev-parse --show-toplevel)
+              hostPlugins=("$root"/stow/host/*/.config/kaizen/plugins/*/ "$root"/nix/hosts/*/*/stow/.config/kaizen/plugins/*/)
+              cd "$root/kaizen/stow/.config/quickshell/kaizen"
               ${text}
             '';
         in
@@ -57,14 +63,13 @@ let
               trap 'rm -rf "$imports"' EXIT
               mkdir "$imports/qs"
               ln -s "$PWD/Ui" "$imports/qs/Ui"
-              qmllint -E -I "$imports" -W 0 $(find "$PWD" "$(realpath ../../../../../stow/host)"/*/.config/kaizen/plugins -name '*.qml')
+              qmllint -E -I "$imports" -W 0 $(find "$PWD" "''${hostPlugins[@]}" -name '*.qml')
             '')
             # Tool defaults; prettier's match conform's flags for JS.
             (task "qml-format" ''
-              dirs=". ../../../../../stow/host/*/.config/kaizen/plugins"
-              qmlformat -i $(find $dirs -name '*.qml')
+              qmlformat -i $(find . "''${hostPlugins[@]}" -name '*.qml')
               # Prettier cannot parse QML's `.pragma`/`.import` JS.
-              prettier --log-level warn --write $(grep -LE '^\.(pragma|import)' $(find $dirs -name '*.js'))
+              prettier --log-level warn --write $(grep -LE '^\.(pragma|import)' $(find . "''${hostPlugins[@]}" -name '*.js'))
             '')
             pkgs.prettier
             (task "qml-test" ''
@@ -73,6 +78,10 @@ let
               export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= QML_XHR_ALLOW_FILE_READ=1
               qmltestrunner -input tests
               qmltestrunner -input plugins
+              for dir in "''${hostPlugins[@]}"; do
+                tests=("$dir"tst_*.qml)
+                if ((''${#tests[@]} > 0)); then qmltestrunner -input "$dir"; fi
+              done
             '')
             (task "requires-check" "tests/requires_test.sh")
             pkgs.lua

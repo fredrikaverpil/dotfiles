@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 units=../../systemd/user
-hosts=../../../../../stow/host
+root=../../../../..
 # Present on every system.
 base=" awk bash cat cut date find grep head kaizen ln ls mkdir mv readlink rm sed seq sh sleep sort tail touch tr "
 
@@ -75,10 +75,16 @@ mapfile -t core < <(
 )
 check core "" "${core[@]}"
 
-for dir in plugins/*/ "$hosts"/*/.config/kaizen/plugins/*/; do
+# A host plugin lives in a host's Stow tree, stow/host/<host>/ or a private
+# submodule's nix/hosts/<host>/<submodule>/stow/, with its units in that tree
+# or the core's; an absent submodule adds none.
+shopt -s nullglob
+for dir in plugins/*/ "$root"/stow/host/*/.config/kaizen/plugins/*/ "$root"/nix/hosts/*/*/stow/.config/kaizen/plugins/*/; do
   name=$(basename "$dir")
+  unit_files=("$units"/*.service)
+  if [[ $dir != plugins/* ]]; then unit_files+=("${dir%/.config/kaizen/plugins/*/}"/.config/systemd/user/*.service); fi
   mapfile -t files < <(find "$dir" \( -name '*.qml' -o -name '*.js' \) ! -name 'tst_*')
-  mapfile -t plugin_units < <(grep -l "^ConditionPathExists=.*/kaizen/plugins/$name\.jsonc$" "$units"/*.service || true)
+  mapfile -t plugin_units < <(grep -l "^ConditionPathExists=.*/kaizen/plugins/$name\.jsonc$" "${unit_files[@]}" || true)
   mapfile -t calls < <(
     qml_heads "${files[@]}"
     if ((${#plugin_units[@]} > 0)); then unit_heads "${plugin_units[@]}"; fi
