@@ -164,6 +164,7 @@ in
       })
       gnome-calculator
       gnome-decoder
+      rclone # Cloud storage sync; remotes and tokens live in ~/.config/rclone/.
       # Chromium picks its password store per desktop; switching stores drops cookies and logins.
       # The last --enable-features wins, so repeat the wrapper's WaylandWindowDecorations.
       (chromium.override {
