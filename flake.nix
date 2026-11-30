@@ -18,8 +18,8 @@
 
   inputs = {
     # Mixed stability approach:
-    # - NixOS desktops/laptops: nixos-unstable + home-manager-unstable
-    #   (individual hosts can switch to nixos-stable + a matching home-manager)
+    # - NixOS desktops/laptops: nixos-unstable + home-manager-unstable,
+    #   except wily: nixos-stable + home-manager-stable
     # - Darwin/macOS: nixpkgs-unstable + nix-darwin + home-manager-unstable
     # - Raspberry Pi: Anchored to nixos-raspberrypi's pinned nixpkgs
     #   (home-manager-rpi + disko follow that pin so kernel builds hit
@@ -35,7 +35,7 @@
     # - Darwin state versions: https://github.com/LnL7/nix-darwin/blob/master/modules/system/default.nix
 
     # Nixpkgs channels
-    nixos-stable.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixos-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixos-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-stable.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -58,6 +58,11 @@
     home-manager-unstable = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixos-unstable";
+    };
+    home-manager-stable = {
+      # NOTE: The branch must match the release of nixos-stable.
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixos-stable";
     };
     home-manager-rpi = {
       # NOTE: The branch must match the release of nixos-raspberrypi's pinned
@@ -101,8 +106,8 @@
         };
         wily = lib.mkNixos {
           configPath = ./nix/hosts/wily/configuration.nix;
-          nixpkgs = inputs.nixos-unstable;
-          home-manager = inputs.home-manager-unstable;
+          nixpkgs = inputs.nixos-stable;
+          home-manager = inputs.home-manager-stable;
         };
         rpi5-homelab = lib.mkRpiNixos {
           configPath = ./nix/hosts/rpi5-homelab/configuration.nix;

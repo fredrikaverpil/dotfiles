@@ -244,23 +244,16 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   moved to 27.05. Every unstable host's Home Manager evaluation warns
   `You are using Home Manager version 26.11 and Nixpkgs version 27.05`. Modules
   may reference renamed or removed nixpkgs options and packages until Home
-  Manager catches up. Home Manager also has no `release-26.11` branch to pair
-  with `nixos-26.11`, which blocks moving `wily` to `nixos-stable` 26.11.
+  Manager catches up.
 - **Workaround:** None; the warning is left on (`home.enableNixpkgsReleaseCheck`
-  stays `true`) so the mismatch stays visible, and `wily` stays on unstable.
+  stays `true`) so the mismatch stays visible.
 - **Upstream:**
   [nix-community/home-manager#10231](https://github.com/nix-community/home-manager/issues/10231)
-  (master to 27.05) and
-  [#10232](https://github.com/nix-community/home-manager/issues/10232)
-  (`release-26.11` branch).
+  (master to 27.05).
 - **Status:** open.
 - **Drop when:**
   `nix eval --json .#nixosConfigurations.renoir.config.home-manager.users.fredrik.warnings`
-  no longer lists the mismatch after `nix flake update home-manager-unstable`,
-  and `release.json` on Home Manager's `release-26.11` branch shows
-  `"isReleaseBranch": true`; then point `nixos-stable` at `nixos-26.11`, add a
-  `home-manager-stable` input on `release-26.11` following it, and switch
-  `wily` to both in [`flake.nix`](../../flake.nix).
+  no longer lists the mismatch after `nix flake update home-manager-unstable`.
 
 ### Neovim override
 

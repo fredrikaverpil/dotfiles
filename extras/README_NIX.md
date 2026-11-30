@@ -49,15 +49,16 @@ home-manager (`home-manager-rpi`) and disko all follow the nixpkgs pinned by
 that flake, so Darwin-motivated input updates cannot move the Pi, and kernel
 builds hit the nixos-raspberrypi.cachix.org binary cache.
 
-| Component    | NixOS Desktops    | macOS                  | Raspberry Pi                              | Rationale                               |
-| ------------ | ----------------- | ---------------------- | ----------------------------------------- | --------------------------------------- |
-| nixpkgs      | nixos-unstable    | nixpkgs-unstable       | nixos-raspberrypi's pin (nixos-26.05)     | Desktops: latest, Pi: one version anchor |
-| home-manager | master (unstable) | master (unstable)      | release-26.05 (matches the pin)           | Desktops: latest, Pi: one version anchor |
-| nix-darwin   | -                 | master (uses unstable) | -                                         | Always latest features                  |
+| Component    | NixOS (unstable)  | NixOS (stable) | macOS                  | Raspberry Pi                          | Rationale                                    |
+| ------------ | ----------------- | -------------- | ---------------------- | ------------------------------------- | -------------------------------------------- |
+| nixpkgs      | nixos-unstable    | nixos-26.11    | nixpkgs-unstable       | nixos-raspberrypi's pin (nixos-26.05) | Unstable: latest, others: one release anchor |
+| home-manager | master (unstable) | release-26.11  | master (unstable)      | release-26.05 (matches the pin)       | Unstable: latest, others: one release anchor |
+| nix-darwin   | -                 | -              | master (uses unstable) | -                                     | Always latest features                       |
 
-The stable inputs (`nixos-stable` on Linux, `nixpkgs-stable` on macOS — both on
-26.05) provide stable package fallbacks (e.g. in `nix/shared/toolchain.nix`) and
-the `n` registry shortcut.
+The stable inputs (`nixos-stable` on Linux at 26.11, `nixpkgs-stable` on macOS
+at 26.05) provide stable package fallbacks (e.g. in `nix/shared/toolchain.nix`)
+and the `n` registry shortcut. NixOS hosts that opt into a stable release (see
+`flake.nix`) build from `nixos-stable` paired with `home-manager-stable`.
 
 RPi bootloader note: `nixos-raspberrypi` deprecates `kernelboot` in favor
 of the newer generational `kernel` bootloader. `rpi5-homelab` currently
@@ -94,8 +95,8 @@ nix flake update
 # Update only Raspberry Pi-related inputs
 nix flake update nixos-raspberrypi home-manager-rpi disko
 
-# Update only stable nixpkgs (toolchain fallbacks + the `n` registry shortcut)
-nix flake update nixos-stable nixpkgs-stable
+# Update only stable inputs (stable hosts, toolchain fallbacks, the `n` shortcut)
+nix flake update nixos-stable home-manager-stable nixpkgs-stable
 ```
 
 Homebrew is not covered by `flake.lock`. A rebuild only installs and removes
