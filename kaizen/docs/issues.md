@@ -239,8 +239,9 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
 
 ### Home Manager master lags unstable
 
-- **Symptom:** `home-manager-unstable` (`master`, release 26.11) tracks
-  unstable (`nixos-unstable` on Linux, `nixpkgs-unstable` on Darwin), which
+- **Symptom:** `home-manager-nixos-unstable` and `home-manager-darwin-unstable`
+  (`master`, release 26.11) track unstable (`nixos-unstable` on Linux,
+  `nixpkgs-darwin-unstable` on Darwin), which
   moved to 27.05. Every unstable host's Home Manager evaluation warns
   `You are using Home Manager version 26.11 and Nixpkgs version 27.05`. Modules
   may reference renamed or removed nixpkgs options and packages until Home
@@ -253,7 +254,8 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
 - **Status:** open.
 - **Drop when:**
   `nix eval --json .#nixosConfigurations.renoir.config.home-manager.users.fredrik.warnings`
-  no longer lists the mismatch after `nix flake update home-manager-unstable`.
+  no longer lists the mismatch after
+  `nix flake update home-manager-nixos-unstable`.
 
 ### Neovim override
 

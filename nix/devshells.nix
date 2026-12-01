@@ -112,7 +112,7 @@ in
     unstable = inputs.nixos-unstable.legacyPackages.aarch64-linux;
   };
   aarch64-darwin = mkDevShell {
-    stable = inputs.nixpkgs-stable.legacyPackages.aarch64-darwin;
-    unstable = inputs.nixpkgs-unstable.legacyPackages.aarch64-darwin;
+    stable = inputs.nixpkgs-darwin-stable.legacyPackages.aarch64-darwin;
+    unstable = inputs.nixpkgs-darwin-unstable.legacyPackages.aarch64-darwin;
   };
 }

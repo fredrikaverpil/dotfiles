@@ -1,25 +1,15 @@
 { inputs, ... }:
-let
-  nixosChannels = {
-    stable = inputs.nixos-stable;
-    unstable = inputs.nixos-unstable;
-  };
-  darwinChannels = {
-    stable = inputs.nixpkgs-stable;
-    unstable = inputs.nixpkgs-unstable;
-  };
-in
 {
   mkDarwin =
     {
       configPath,
       nix-darwin,
       home-manager,
+      channels,
     }:
     nix-darwin.lib.darwinSystem {
       specialArgs = {
-        inherit inputs;
-        channels = darwinChannels;
+        inherit inputs channels;
       };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
@@ -38,11 +28,11 @@ in
       configPath,
       nixpkgs,
       home-manager,
+      channels,
     }:
     nixpkgs.lib.nixosSystem {
       specialArgs = {
-        inherit inputs;
-        channels = nixosChannels;
+        inherit inputs channels;
       };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
@@ -66,15 +56,16 @@ in
       configPath,
       nixos-raspberrypi,
       home-manager,
+      disko,
+      channels,
     }:
     nixos-raspberrypi.lib.nixosSystemFull {
       specialArgs = {
-        inherit inputs nixos-raspberrypi;
-        channels = nixosChannels;
+        inherit inputs nixos-raspberrypi channels;
       };
       modules = [
         { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
-        inputs.disko.nixosModules.disko
+        disko.nixosModules.disko
         home-manager.nixosModules.home-manager
         ./users.nix
         ../shared/system/common.nix
