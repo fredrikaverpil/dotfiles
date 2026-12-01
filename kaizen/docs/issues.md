@@ -257,20 +257,6 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   no longer lists the mismatch after
   `nix flake update home-manager-nixos-unstable`.
 
-### Neovim override
-
-- **Override:** `neovim-unwrapped` pinned to 0.12.6 in
-  [`nix/hosts/renoir/users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)
-  and
-  [`nix/hosts/wily/users/fredrik.nix`](../../nix/hosts/wily/users/fredrik.nix),
-  kept in place so adopting a release before nixpkgs packages it only takes a
-  version and hash bump.
-- **Upstream:** None pending; nixpkgs also ships 0.12.6 since
-  [NixOS/nixpkgs#572220](https://github.com/NixOS/nixpkgs/pull/572220).
-- **Status:** matches nixpkgs.
-- **Drop when:** keep permanently. Whenever the override is ahead of nixpkgs,
-  record the tracking nixpkgs PR here.
-
 ## Limitations
 
 - `qmlls` hover (`K`) is empty: it only displays Qt docs passed via `qmlls -d`,

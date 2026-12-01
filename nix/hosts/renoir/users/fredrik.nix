@@ -12,13 +12,7 @@ in
 
   # Host-only user packages; shared ones live in nix/shared/home/.
   home.packages = with pkgs; [
-    # Overridden so a release nixpkgs lacks is a version and hash bump.
-    (unstable.wrapNeovim (unstable.neovim-unwrapped.overrideAttrs (old: {
-      version = "0.12.6";
-      src = old.src.override {
-        hash = "sha256-lK1gbJyESMN3C/i8cyPFzzlJDYZHzEXugGhCwPVEbNk=";
-      };
-    })) { })
+    unstable.neovim
   ];
 
   llmAgents = [
