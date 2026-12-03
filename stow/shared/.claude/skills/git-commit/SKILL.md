@@ -45,7 +45,9 @@ Write commit messages following the Conventional Commits specification.
 5. Use the body to explain motivation, intent, nuances, gotchas, or background
    behind the change — not a paraphrase of the diff. Do not rely on that
    additional details can live in a separate ticket/issue somewhere. Make the
-   commit body paint the whole picture.
+   commit body paint the whole picture. The commit body is where the details
+   live; the PR description stays terse and leaves them here (see the
+   `pr-style` skill).
 6. If the repo is private, ask me for the Linear issue number before committing.
    If there is a Linear issue, include it as the last line in the commit body,
    with a Linear-compatible

@@ -15,7 +15,10 @@ is created (`gh` CLI, GitHub MCP tools, API).
 
 - Always create draft PRs.
 - Assign the PR to me (the author), not to Claude or a bot identity.
-- Keep PR titles, descriptions, and comments concise and clear.
+- Keep PR titles, descriptions, and comments terse and concise. The PR is a
+  summary for reviewers; the details (motivation, nuances, gotchas,
+  background) belong in the commit bodies (see the `git-commit` skill). Do
+  not copy commit bodies into the PR description.
 - Include only useful information. Remove redundancy and over-explanation.
 - Prefer explicitness and clarity over verbosity.
 - Express Why/What/Notes content as concise, to-the-point bullet lists. Avoid
