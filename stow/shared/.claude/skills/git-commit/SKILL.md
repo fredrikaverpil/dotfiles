@@ -48,7 +48,23 @@ Write commit messages following the Conventional Commits specification.
    commit body paint the whole picture. The commit body is where the details
    live; the PR description stays terse and leaves them here (see the
    `pr-style` skill).
-6. If the repo is private, ask me for the Linear issue number before committing.
+6. When the body cites specifics from documentation (a deprecation notice, a
+   warning, a recommendation, a quote; e.g. from a README, migration guide,
+   changelog, release notes or docs page), link to the exact document,
+   anchored to the section where possible, so the reviewer can read it
+   themselves. This is about cited claims, not about linking every mentioned
+   function, library or project. Commit messages are plain text, so use
+   numbered references, not markdown links, with each URL on its own line at
+   the end of the body (before any Linear line) and never wrapped:
+
+   ```text
+   Its README [1] warns that the two-way propagator "can result in
+   100% tracing when the parent context has a deferred tracing
+   decision".
+
+   [1] https://github.com/org/repo/blob/main/pkg/README.md#caveats
+   ```
+7. If the repo is private, ask me for the Linear issue number before committing.
    If there is a Linear issue, include it as the last line in the commit body,
    with a Linear-compatible
    ["magic word"](https://linear.app/docs/github#magic-words) verb before it
