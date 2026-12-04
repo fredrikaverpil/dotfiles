@@ -237,26 +237,6 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixos-unstable.legacyPackages.x86_64-linux.hadolint'`
   succeeds; then restore `hadolint` in the toolchain.
 
-### Home Manager master lags unstable
-
-- **Symptom:** `home-manager-nixos-unstable` and `home-manager-darwin-unstable`
-  (`master`, release 26.11) track unstable (`nixos-unstable` on Linux,
-  `nixpkgs-darwin-unstable` on Darwin), which
-  moved to 27.05. Every unstable host's Home Manager evaluation warns
-  `You are using Home Manager version 26.11 and Nixpkgs version 27.05`. Modules
-  may reference renamed or removed nixpkgs options and packages until Home
-  Manager catches up.
-- **Workaround:** None; the warning is left on (`home.enableNixpkgsReleaseCheck`
-  stays `true`) so the mismatch stays visible.
-- **Upstream:**
-  [nix-community/home-manager#10231](https://github.com/nix-community/home-manager/issues/10231)
-  (master to 27.05).
-- **Status:** open.
-- **Drop when:**
-  `nix eval --json .#nixosConfigurations.renoir.config.home-manager.users.fredrik.warnings`
-  no longer lists the mismatch after
-  `nix flake update home-manager-nixos-unstable`.
-
 ## Limitations
 
 - `qmlls` hover (`K`) is empty: it only displays Qt docs passed via `qmlls -d`,
