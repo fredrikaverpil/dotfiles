@@ -29,6 +29,19 @@ Write comments as terse as possible. Describe only the code as it stands now —
 never the change, the previous behavior, or what something used to do. Git
 covers the history.
 
+## Missing tools
+
+When a tool is missing (e.g. to run tests or linters), run it ad hoc instead of
+installing it. Prefer Nix; use mise only when nixpkgs lacks the tool or desired
+version.
+
+- `nix run u#<pkg> -- <args>` runs the package's main program.
+- `nix shell u#<pkg> [u#<pkg>...] -c <cmd>` puts packages on PATH for one
+  command.
+- `u#` is unstable nixpkgs, `n#` is stable. Prefer `u#`. Find package names with
+  `nix search u <name>`.
+- `mise exec <tool>@<version> -- <cmd>` as the fallback.
+
 ## AIP
 
 When working with backends, adhere to
