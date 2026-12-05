@@ -17,6 +17,15 @@ Use the `plan-loop` skill before writing a plan, when I mention a
 - Code modification related to feedback and reviews belong in the commit/change
   that originally introduced them, not a separate commit/change.
 
+### Bugfixes
+
+Split every bugfix into two commits/changes:
+
+1. A test that passes against the buggy behavior, asserting today's wrong
+   outcome, with a `// BUG:` comment stating the expected outcome.
+2. The fix, plus the test change it forces: the `BUG` expectations flip to the
+   correct outcome, so the test diff shows what the fix changed.
+
 ### Avoid over-editing
 
 Preserve the original code and its logic as much as possible.
