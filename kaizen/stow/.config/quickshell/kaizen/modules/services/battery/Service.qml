@@ -127,7 +127,7 @@ Item {
         }
         applyProfile("power-saver");
         const critical = next.notify === "critical";
-        Quickshell.execDetached(["notify-send", "-a", "Battery", "-i", "battery-caution", "-u", critical ? "critical" : "normal", critical ? "Battery critical" : "Battery low", percentage + "% remaining, switched to power saver"]);
+        Quickshell.execDetached(["notify-send", "-a", "Battery", "-i", "battery-caution-symbolic", "-u", critical ? "critical" : "normal", critical ? "Battery critical" : "Battery low", percentage + "% remaining, switched to power saver"]);
     }
 
     function status() {
