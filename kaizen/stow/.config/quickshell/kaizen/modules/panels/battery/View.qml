@@ -28,6 +28,8 @@ Column {
             subtitle: {
                 if (!root.service.present)
                     return "No battery reported by UPower";
+                if (root.service.chargingPaused)
+                    return "Charging paused";
                 if (root.service.stateLabel === "Holding")
                     return "Holding at " + root.service.threshold;
                 const time = root.service.timeRemaining;
@@ -92,6 +94,28 @@ Column {
                     }))
             current: root.service.profile
             onPicked: value => root.service.setProfile(value)
+        }
+    }
+
+    Ui.Section {
+        visible: root.service.canPauseCharging && !root.service.onBattery
+        shell: root.shell
+        title: "Pause charging"
+
+        Ui.SegmentedControl {
+            shell: root.shell
+            options: [
+                {
+                    label: "Off",
+                    value: false
+                },
+                {
+                    label: "On",
+                    value: true
+                },
+            ]
+            current: root.service.chargingPaused
+            onPicked: value => root.service.setChargingPaused(value)
         }
     }
 }

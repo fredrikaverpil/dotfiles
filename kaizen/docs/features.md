@@ -315,6 +315,26 @@ On battery, a notification fires at 25% (and the bar turns `wood`). At 10%
 the shell also switches to power saver, and at 5% it sends a critical
 notification.
 
+### Pause charging
+
+At low charge, the T14 Gen 1 AMD's EC may fast-charge at ~49 W and cap the CPU
+at 400 MHz while it does, making the machine nearly unusable. **Pause
+charging** stops charging, leaving the battery where it is, so the machine runs
+from the adapter at full speed. The EC ignores `charge_behaviour`'s
+`inhibit-charge`, so the pause lowers the charge thresholds to the current level
+instead.
+
+Toggle it from the Battery panel, **Settings › Power › Pause charging**, or
+`kaizen ipc call battery toggleChargingPaused` (also
+`setChargingPaused on|off`). While paused, the battery button shows `󰏤` in
+`wood`. Unplugging the adapter or rebooting resumes charging and restores the
+75–80% thresholds.
+
+The pause is the `battery-pause-charging` system unit in
+[`thinkpad.nix`](../../nix/shared/system/thinkpad.nix), which a polkit rule
+lets the active session start and stop. The controls are hidden on hosts
+without it.
+
 ## Tray
 
 To be written.

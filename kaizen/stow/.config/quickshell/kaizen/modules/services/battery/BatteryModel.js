@@ -138,6 +138,22 @@ function profileFor(saved, source, available) {
     : "balanced";
 }
 
+// `systemctl show -p LoadState -p ActiveState` output, in any order.
+function parseUnit(text) {
+  var props = {};
+  String(text)
+    .split("\n")
+    .forEach(function (line) {
+      var separator = line.indexOf("=");
+      if (separator > 0)
+        props[line.slice(0, separator)] = line.slice(separator + 1).trim();
+    });
+  return {
+    loaded: props.LoadState === "loaded",
+    active: props.ActiveState === "active",
+  };
+}
+
 // Notifies once per level crossing while discharging; charging resets it.
 function lowBattery(level, discharging, notified, warn, low, critical) {
   if (!discharging || level <= 0 || level > warn)

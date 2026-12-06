@@ -38,8 +38,8 @@ Item {
 
     readonly property int percentage: Model.percent(snapshot.fraction)
     readonly property string stateLabel: Model.status(snapshot, deviceStates, endThreshold)
-    readonly property string icon: Model.icon(snapshot, deviceStates, endThreshold)
-    readonly property string chargeRole: onBattery ? levelRole(percentage) : "fg"
+    readonly property string icon: chargingPaused && !onBattery ? "󰏤" : Model.icon(snapshot, deviceStates, endThreshold)
+    readonly property string chargeRole: onBattery ? levelRole(percentage) : chargingPaused ? "wood" : "fg"
     readonly property string timeRemaining: Model.timeRemaining(snapshot, deviceStates, endThreshold)
     readonly property string rate: present ? Model.formatRate(device.changeRate) : "--"
     readonly property string energy: present ? Model.formatEnergy(device.energy, device.energyCapacity) : "--"
@@ -49,6 +49,12 @@ Item {
     property int endThreshold: 0
     property int cycles: 0
     readonly property string threshold: Model.formatThreshold(startThreshold, endThreshold)
+
+    // A system unit (nix/shared/system/thinkpad.nix) that stops charging at the
+    // current level; charging can throttle the CPU on some ThinkPads.
+    readonly property string pauseUnit: "battery-pause-charging.service"
+    property bool canPauseCharging: false
+    property bool chargingPaused: false
 
     readonly property var profileValues: [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
     readonly property string profile: Model.profiles[profileValues.indexOf(PowerProfiles.profile)] || ""
@@ -67,6 +73,16 @@ Item {
     function refresh() {
         if (cell && !sysfs.running)
             sysfs.running = true;
+        if (!pauseState.running)
+            pauseState.running = true;
+    }
+
+    function setChargingPaused(on) {
+        if (!canPauseCharging || pauseControl.running || (on && onBattery))
+            return false;
+        pauseControl.command = ["systemctl", on ? "start" : "stop", "--no-ask-password", pauseUnit];
+        pauseControl.running = true;
+        return true;
     }
 
     // Functions: a binding can read stale in a change handler.
@@ -122,6 +138,7 @@ Item {
             onBattery: onBattery,
             profile: profile,
             profiles: profiles(),
+            chargingPaused: chargingPaused,
             threshold: {
                 start: startThreshold,
                 end: endThreshold
@@ -137,12 +154,19 @@ Item {
     onOnBatteryChanged: {
         restoreProfile();
         checkLevel();
+        // A pause left in place would keep the battery from charging when
+        // plugged in again.
+        if (onBattery && chargingPaused)
+            setChargingPaused(false);
     }
     onPercentageChanged: checkLevel()
     // Deferred until sysfs.workingDirectory follows the new cell.
     onCellChanged: Qt.callLater(refresh)
 
-    Component.onCompleted: stateFile.reload()
+    Component.onCompleted: {
+        stateFile.reload();
+        pauseState.running = true;
+    }
 
     Connections {
         target: PowerProfiles
@@ -187,5 +211,28 @@ Item {
                 root.cycles = values.cycles;
             }
         }
+    }
+
+    Process {
+        id: pauseState
+        command: ["systemctl", "show", "--property=LoadState", "--property=ActiveState", root.pauseUnit]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                const unit = Model.parseUnit(text);
+                root.canPauseCharging = unit.loaded;
+                root.chargingPaused = unit.active;
+            }
+        }
+    }
+
+    Process {
+        id: pauseControl
+        stderr: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: if (text.trim() !== "")
+                console.warn("battery: " + text.trim())
+        }
+        onExited: root.refresh()
     }
 }

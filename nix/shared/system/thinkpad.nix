@@ -1,5 +1,13 @@
 # ThinkPad hardware integration (thinkpad_acpi, built-in keyboard).
 { ... }:
+let
+  bat = "/sys/class/power_supply/BAT0";
+  defaultThresholds = ''
+    echo 80 > ${bat}/charge_control_end_threshold || true
+    echo 75 > ${bat}/charge_control_start_threshold
+    echo 80 > ${bat}/charge_control_end_threshold
+  '';
+in
 {
   # The fingerprint reader is unused by choice. fprintAuth defaults to on for
   # every PAM service; login (and kaizen-lock, which includes it) and sudo stay
@@ -38,19 +46,50 @@
     ACTION=="add", SUBSYSTEM=="leds", KERNEL=="platform::micmute", ATTR{trigger}="none"
   '';
 
-  # The battery panel only displays these and never writes sysfs.
+  # The battery panel never writes sysfs; it pauses charging by starting and
+  # stopping battery-pause-charging.
   # thinkpad_acpi rejects a start above the end threshold and an end below the
   # start threshold, so the first end write may fail until start is lowered.
   systemd.services.battery-charge-thresholds = {
     description = "Set battery charge thresholds";
     wantedBy = [ "multi-user.target" ];
-    unitConfig.ConditionPathExists = "/sys/class/power_supply/BAT0/charge_control_end_threshold";
+    unitConfig.ConditionPathExists = "${bat}/charge_control_end_threshold";
     serviceConfig.Type = "oneshot";
-    script = ''
-      bat=/sys/class/power_supply/BAT0
-      echo 80 > "$bat/charge_control_end_threshold" || true
-      echo 75 > "$bat/charge_control_start_threshold"
-      echo 80 > "$bat/charge_control_end_threshold"
-    '';
+    script = defaultThresholds;
   };
+
+  # At low charge, the T14 Gen 1 AMD's EC may fast-charge at ~49 W, capping the
+  # CPU at 400 MHz while it does. It ignores charge_behaviour's inhibit-charge
+  # but obeys thresholds, so an end threshold at the current level pauses
+  # charging and the machine runs from the adapter. A reboot restores the
+  # defaults through battery-charge-thresholds.
+  systemd.services.battery-pause-charging = {
+    description = "Pause battery charging at its current level";
+    unitConfig.ConditionPathExists = "${bat}/charge_control_end_threshold";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      end=$(cat ${bat}/capacity)
+      end=$(( end > 80 ? 80 : end < 1 ? 1 : end ))
+      start=$(( end > 5 ? end - 5 : 0 ))
+      echo "$start" > ${bat}/charge_control_start_threshold
+      echo "$end" > ${bat}/charge_control_end_threshold
+    '';
+    preStop = defaultThresholds;
+  };
+
+  # Lets the active local session pause and resume charging without a
+  # password.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      if (action.id == "org.freedesktop.systemd1.manage-units" &&
+          action.lookup("unit") == "battery-pause-charging.service" &&
+          (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+          subject.local && subject.active) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
 }

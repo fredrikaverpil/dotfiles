@@ -366,6 +366,13 @@ Ui.Panel {
             icon: "󰓅",
             label: "Profile"
         },
+        "settings.power.pause": {
+            icon: menu.checkbox(menu.shell.batteryService.chargingPaused),
+            label: "Pause charging",
+            hidden: !menu.shell.batteryService.canPauseCharging,
+            enabled: !menu.shell.batteryService.onBattery,
+            action: () => menu.shell.batteryService.setChargingPaused(!menu.shell.batteryService.chargingPaused)
+        },
         "settings.power.profile.saver": menu.profileItem("power-saver", "Saver"),
         "settings.power.profile.balanced": menu.profileItem("balanced", "Balanced"),
         "settings.power.profile.performance": menu.profileItem("performance", "Performance"),

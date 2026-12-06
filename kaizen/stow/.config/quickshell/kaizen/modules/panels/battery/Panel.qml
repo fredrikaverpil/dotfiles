@@ -32,6 +32,15 @@ Ui.Panel {
         function setProfile(name: string): string {
             return root.service.setProfile(name) ? name : "unavailable";
         }
+        function setChargingPaused(state: string): string {
+            if (state !== "on" && state !== "off")
+                return "usage: setChargingPaused on|off";
+            return root.service.setChargingPaused(state === "on") ? state : "unavailable";
+        }
+        function toggleChargingPaused(): string {
+            const on = !root.service.chargingPaused;
+            return root.service.setChargingPaused(on) ? (on ? "on" : "off") : "unavailable";
+        }
     }
 
     View {

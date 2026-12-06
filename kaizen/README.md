@@ -197,7 +197,7 @@ plugin enablement configs, and notification rules.
 | Generic or reusable plugin unit | [`kaizen/stow/.config/systemd/user/`](stow/.config/systemd/user/) | every host enabling the plugin |
 | Host-specific plugin unit | `stow/host/<host>/.config/systemd/user/` | that host |
 | Plugin daemon and packages | `kaizen/nix/plugins/<name>/`, `nix/hosts/<host>/kaizen-plugins/<name>/` | hosts importing it |
-| ThinkPad hardware config read by the shell (battery thresholds, keyd, micmute LED); not part of kaizen | [`nix/shared/system/thinkpad.nix`](../nix/shared/system/thinkpad.nix) | ThinkPad hosts |
+| ThinkPad hardware config used by the shell (battery thresholds and charging pause, keyd, micmute LED); not part of kaizen | [`nix/shared/system/thinkpad.nix`](../nix/shared/system/thinkpad.nix) | ThinkPad hosts |
 | Host hardware, sleep policy, compositor configs, output layout, and host-only apps | `nix/hosts/<host>/`, `stow/host/<host>/` | that host |
 
 - **Core vs. plugins:** Core is what kaizen needs to work as designed and runs

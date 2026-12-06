@@ -258,6 +258,47 @@ TestCase {
         compare(Battery.levelRole(data.level, 20, 10), data.want);
     }
 
+    function test_parse_unit_data() {
+        return [
+            {
+                tag: "active",
+                text: "ActiveState=active\nLoadState=loaded\n",
+                want: {
+                    loaded: true,
+                    active: true
+                }
+            },
+            {
+                tag: "inactive",
+                text: "LoadState=loaded\nActiveState=inactive\n",
+                want: {
+                    loaded: true,
+                    active: false
+                }
+            },
+            {
+                tag: "missing unit",
+                text: "LoadState=not-found\nActiveState=inactive\n",
+                want: {
+                    loaded: false,
+                    active: false
+                }
+            },
+            {
+                tag: "empty",
+                text: "",
+                want: {
+                    loaded: false,
+                    active: false
+                }
+            }
+        ];
+    }
+
+    function test_parse_unit(data) {
+        compare(Battery.parseUnit(data.text), data.want);
+    }
+
     function test_low_battery_notifies_once_per_crossing() {
         var notified = "";
         var got = [];
