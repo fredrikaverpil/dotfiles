@@ -309,9 +309,11 @@ To be written.
 
 To be written.
 
-## Battery
+## Battery (`battery`)
 
-To be written.
+On battery, a notification fires at 25% (and the bar turns `wood`). At 10%
+the shell also switches to power saver, and at 5% it sends a critical
+notification.
 
 ## Tray
 

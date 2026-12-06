@@ -139,9 +139,11 @@ function profileFor(saved, source, available) {
 }
 
 // Notifies once per level crossing while discharging; charging resets it.
-function lowBattery(level, discharging, notified, low, critical) {
-  if (!discharging || level <= 0 || level > low)
+function lowBattery(level, discharging, notified, warn, low, critical) {
+  if (!discharging || level <= 0 || level > warn)
     return { notified: "", notify: "" };
-  var next = level <= critical || notified === "critical" ? "critical" : "low";
+  var stages = ["warn", "low", "critical"];
+  var reached = level <= critical ? 2 : level <= low ? 1 : 0;
+  var next = stages[Math.max(reached, stages.indexOf(notified))];
   return { notified: next, notify: next !== notified ? next : "" };
 }

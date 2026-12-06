@@ -11,7 +11,7 @@ Item {
     id: root
 
     readonly property string statePath: Ui.Paths.state + "/power-profiles.json"
-    readonly property int warnLevel: 20
+    readonly property int warnLevel: 25
     readonly property int lowLevel: 10
     readonly property int criticalLevel: 5
 
@@ -101,10 +101,14 @@ Item {
     }
 
     function checkLevel() {
-        const next = Model.lowBattery(percentage, present && onBattery, persisted.notified, lowLevel, criticalLevel);
+        const next = Model.lowBattery(percentage, present && onBattery, persisted.notified, warnLevel, lowLevel, criticalLevel);
         persisted.notified = next.notified;
         if (next.notify === "")
             return;
+        if (next.notify === "warn") {
+            Quickshell.execDetached(["notify-send", "-a", "Battery", "-i", "battery-low-symbolic", "Battery low", percentage + "% remaining"]);
+            return;
+        }
         applyProfile("power-saver");
         const critical = next.notify === "critical";
         Quickshell.execDetached(["notify-send", "-a", "Battery", "-i", "battery-caution", "-u", critical ? "critical" : "normal", critical ? "Battery critical" : "Battery low", percentage + "% remaining, switched to power saver"]);

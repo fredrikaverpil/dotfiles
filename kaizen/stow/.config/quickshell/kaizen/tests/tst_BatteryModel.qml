@@ -261,11 +261,11 @@ TestCase {
     function test_low_battery_notifies_once_per_crossing() {
         var notified = "";
         var got = [];
-        for (const step of [[50, true], [10, true], [9, true], [5, true], [4, true], [4, false], [9, true]]) {
-            const next = Battery.lowBattery(step[0], step[1], notified, 10, 5);
+        for (const step of [[50, true], [25, true], [24, true], [10, true], [9, true], [5, true], [6, true], [4, false], [9, true], [3, true]]) {
+            const next = Battery.lowBattery(step[0], step[1], notified, 25, 10, 5);
             notified = next.notified;
             got.push(next.notify);
         }
-        compare(got, ["", "low", "", "critical", "", "", "low"]);
+        compare(got, ["", "warn", "", "low", "", "critical", "", "", "low", "critical"]);
     }
 }
