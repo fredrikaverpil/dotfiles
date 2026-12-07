@@ -1,4 +1,4 @@
-# Vendored from NixOS/nixpkgs#589916 (75ac07d), minus passthru tests and
+# Vendored from NixOS/nixpkgs#589916 (7761633), minus passthru tests and
 # updateScript. TODO: drop once nixpkgs ships proton-lumo; see
 # kaizen/docs/issues.md.
 {
@@ -24,24 +24,24 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "proton-lumo";
-  version = "0.5.10";
+  version = "0.5.11";
 
   src = fetchFromGitHub {
     owner = "ProtonLumo";
     repo = "lumo-desktop";
     # Upstream does not push tags; this is the merge commit of the release branch.
-    rev = "b977c17705964b51d31d1ae384b068b105dd9f2d";
-    hash = "sha256-kbhIyidScxemwohCJsBWpT5QktQXZLEwevPrSammhzY=";
+    rev = "8009991dd07446206fbd65e101406c4b9d1a22b7";
+    hash = "sha256-hDtRhM712sTNyReJXSZRFOc92Zhzn6bn6H+JQG1hSFk=";
   };
 
   cargoRoot = "src-tauri";
   buildAndTestSubdir = finalAttrs.cargoRoot;
-  cargoHash = "sha256-AcA2zfbkMlI6CJ/wTalHh7ieDiiqQ+DsxRf98iiXbGc=";
+  cargoHash = "sha256-81DOyNG/8AneUSW+1xbudlnITLCWvVejvOvEBPCLi1c=";
 
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
     inherit (finalAttrs) src;
-    hash = "sha256-ZhMrc+nZ02ow/6appPU+mdQm4n2yQjbBT4acL+FG6r4=";
+    hash = "sha256-7rG2tsf8McHaytY2Kj78UpCH7G+GuIw3ouTBWKbmj4U=";
   };
 
   strictDeps = true;
