@@ -158,25 +158,24 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
 
 ### LightCraft lacks fixes for the X100VI
 
-- **Symptom:** `renoir` installs `lightcraft` 0.21.1 from nixpkgs (upstream's
-  latest) in
+- **Symptom:** `renoir` installs `lightcraft` 0.22.0 from nixpkgs (upstream's
+  latest release) in
   [`nix/hosts/renoir/configuration.nix`](../../nix/hosts/renoir/configuration.nix)
   to test Fujifilm X100VI RAF files (40 MP X-Trans CMOS 5 HR, the same sensor
   as the X-T5). Fujifilm fixes reach `renoir` only via nixpkgs.
-- **Workaround:** None. Upstream's flake has failed offline builds since 0.15.0
-  because `Cargo.toml` leaves unused `[patch.crates-io]` entries unvendored
-  ([storytold/lightcraft#3404](https://github.com/storytold/lightcraft/issues/3404),
-  fixed by [#3414](https://github.com/storytold/lightcraft/pull/3414), expected
-  in v0.22.0). nixpkgs strips them in `postPatch`
-  ([NixOS/nixpkgs#580713](https://github.com/NixOS/nixpkgs/pull/580713)); until
-  v0.22.0, tracking upstream directly would require repeating that patch and
-  compiling locally on every bump.
+- **Workaround:** None. Since v0.22.0
+  ([#3414](https://github.com/storytold/lightcraft/pull/3414)), upstream's flake
+  builds offline again, so `renoir` could track upstream directly, at the cost
+  of compiling locally on every bump.
 - **Wanted for the X100VI (all currently open upstream):**
-  - Improved X-Trans demosaicing with less false color
-    ([#2926](https://github.com/storytold/lightcraft/pull/2926)); the current
-    algorithm shifts colors in fine textures and causes magenta fringing on
-    clipped highlights
+  - Improved X-Trans demosaicing with less false color: the current algorithm
+    shifts colors in fine textures and causes magenta fringing on clipped
+    highlights
     ([#3451](https://github.com/storytold/lightcraft/issues/3451)).
+    [#2926](https://github.com/storytold/lightcraft/pull/2926) was closed
+    unmerged because demosaicing moved to
+    [storytold/craft-libs](https://github.com/storytold/craft-libs)
+    (`craft_develop::sensor::demosaic`); no replacement PR exists there yet.
   - Film simulations as looks
     ([#380](https://github.com/storytold/lightcraft/issues/380)):
     [#3339](https://github.com/storytold/lightcraft/pull/3339) adds the eleven
@@ -193,7 +192,7 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
     ([#730](https://github.com/storytold/lightcraft/issues/730));
     [#2527](https://github.com/storytold/lightcraft/pull/2527) reads it from
     the RAF's neutral multipliers.
-- **Status:** open; all items above remain unmerged.
+- **Status:** open; no item above has merged.
 - **Drop when:** remove each bullet once nixpkgs ships a release containing it
   (verify via
   `nix eval --raw .#nixosConfigurations.renoir.pkgs.lightcraft.version` and
