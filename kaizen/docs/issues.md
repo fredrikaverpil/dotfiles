@@ -208,9 +208,10 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   updater is patched out.
 - **Upstream:**
   [NixOS/nixpkgs#589916](https://github.com/NixOS/nixpkgs/pull/589916)
-  (`proton-lumo: init at 0.5.10`); package request
+  (`proton-lumo: init at 0.5.11`); package request
   [numtide/llm-agents.nix#12987](https://github.com/numtide/llm-agents.nix/issues/12987).
-- **Status:** open.
+- **Status:** open; the PR has moved to 0.5.11 (`7761633`), ahead of the 0.5.10
+  copy here.
 - **Drop when:**
   `nix eval --raw .#nixosConfigurations.renoir.pkgs.proton-lumo.version`
   succeeds, or llm-agents ships `proton-lumo`; then replace the `callPackage`
@@ -229,10 +230,12 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   `hadolint` depends on it.
 - **Workaround:** `hadolint` is commented out in
   [`nix/shared/toolchain.nix`](../../nix/shared/toolchain.nix).
-- **Upstream:**
-  [NixOS/nixpkgs#594855](https://github.com/NixOS/nixpkgs/issues/594855).
-- **Status:** open.
-- **Drop when:** the issue closes and
+- **Upstream:** issue
+  [NixOS/nixpkgs#594855](https://github.com/NixOS/nixpkgs/issues/594855),
+  closed by PR [#596044](https://github.com/NixOS/nixpkgs/pull/596044)
+  (`51aaff5`, merged into `master`).
+- **Status:** merged (unreleased); not yet on `nixos-unstable`.
+- **Drop when:** the pinned `nixos-unstable` contains `51aaff5` and
   `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixos-unstable.legacyPackages.x86_64-linux.hadolint'`
   succeeds; then restore `hadolint` in the toolchain.
 
