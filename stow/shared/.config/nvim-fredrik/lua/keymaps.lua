@@ -2,10 +2,6 @@
 -- Sourced from init.lua before any plugin/ files.
 
 -- Windows
-vim.keymap.set("n", "<C-h>", "<C-w>h", { desc = "Go to left window", silent = true })
-vim.keymap.set("n", "<C-j>", "<C-w>j", { desc = "Go to lower window", silent = true })
-vim.keymap.set("n", "<C-k>", "<C-w>k", { desc = "Go to upper window", silent = true })
-vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Go to right window", silent = true })
 vim.keymap.set("n", "<C-Up>", "<cmd>resize +2<CR>", { desc = "Increase window height", silent = true })
 vim.keymap.set("n", "<C-Down>", "<cmd>resize -2<CR>", { desc = "Decrease window height", silent = true })
 vim.keymap.set("n", "<C-Right>", "<cmd>vertical resize +2<CR>", { desc = "Increase window width", silent = true })
