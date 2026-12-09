@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- TODO: drop the fallback once all hosts run Neovim 0.13.
+local uri = vim.uri or { from_buf = vim.uri_from_bufnr, from_fname = vim.uri_from_fname }
+
 ---@param picker snacks.Picker
 ---@param cmd_name? string
 local function run_picker_system(picker, cmd_name)
@@ -239,7 +242,7 @@ function M.go_package_symbols(opts)
         return not vim.tbl_isempty(clients)
       end)
     end
-    local params = { textDocument = { uri = vim.uri_from_bufnr(bufnr) } }
+    local params = { textDocument = { uri = uri.from_buf(bufnr) } }
     local results = vim.lsp.buf_request_sync(bufnr, "textDocument/documentSymbol", params, 2000)
     if not results or vim.tbl_isempty(results) then
       return nil, nil
@@ -317,7 +320,7 @@ function M.go_package_symbols(opts)
         local lsp_symbols, client = get_lsp_symbols_and_client(file_path)
         if lsp_symbols and client then
           local items = lsp_source.results_to_items(client, lsp_symbols, {
-            default_uri = vim.uri_from_fname(file_path),
+            default_uri = uri.from_fname(file_path),
             filter = function(result)
               return want(lsp_source.symbol_kind(result.kind))
             end,

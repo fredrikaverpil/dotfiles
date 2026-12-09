@@ -11,6 +11,7 @@ function M.upward(names, opts)
     path = opts.path,
     upward = true,
     type = opts.type or "file",
+    follow = true,
     limit = opts.limit or 1,
     stop = opts.stop or home_parent(),
   })

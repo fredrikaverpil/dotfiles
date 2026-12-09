@@ -220,6 +220,22 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
   the directory.
 
+### Neovim 0.13.0 is not in nixpkgs
+
+- **Workaround:** `neovim-0_13` in
+  [`nix/shared/overlays/default.nix`](../../nix/shared/overlays/default.nix)
+  builds 0.13.0 from source with its bundled tree-sitter parsers, for `renoir`
+  and `wily`. It renames 0.13.0's `org.neovim.nvim.desktop` to `nvim.desktop`,
+  which nixpkgs' `wrapNeovim` still expects.
+- **Upstream:**
+  [NixOS/nixpkgs#599971](https://github.com/NixOS/nixpkgs/pull/599971)
+  (`neovim-unwrapped: 0.12.7 -> 0.13.0`).
+- **Status:** open.
+- **Drop when:**
+  `nix eval --raw .#nixosConfigurations.renoir.pkgs.neovim-unwrapped.version`
+  reports 0.13.0 or later; then delete `neovim-0_13` and put `neovim` back in
+  both hosts' `users/fredrik.nix`.
+
 ### hadolint fails to build on unstable and stable
 
 - **Symptom:** `haskellPackages.spdx` 1.1.0.1 fails to configure on unstable
