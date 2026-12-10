@@ -122,6 +122,37 @@ Status values: `open`, `merged (unreleased)`, `released (drop the workaround)`,
 - **Drop when:** a pinned Qt version preserves the list without the zero-width
   space.
 
+## umbriel
+
+### umbriel 1.0.0 is not in the pinned nixpkgs
+
+- **Symptom:** `programs.umbriel` in [`nix/default.nix`](../nix/default.nix)
+  takes `umbriel` and `xdg-desktop-portal-umbriel` from each host's own
+  nixpkgs: `nixos-unstable` on `renoir`, `nixos-stable` (26.11) on `wily`.
+  Both run `0-unstable-2026-11-18` (`c89f677`). Upstream released v1.0.0 on
+  2026-12-08, 285 commits later. Once `renoir`'s pin moves, the two hosts run
+  different umbriel builds against the same `umbriel/kaizen.toml`.
+- **Workaround:** None; waiting for the channel instead of overlaying from
+  `master` or upstream's tag.
+- **Upstream:**
+  [NixOS/nixpkgs#599397](https://github.com/NixOS/nixpkgs/pull/599397)
+  (`umbriel: 0-unstable-2026-12-07 -> 1.0.0`, `8616f9a`, merged into
+  `master`), with no backport label or backport PR to `release-26.11`.
+- **Status:** merged (unreleased); not yet on `nixos-unstable`, and not
+  planned for `nixos-26.11`.
+- **Plan:** once the pinned `nixos-unstable` contains `8616f9a`, take
+  `umbriel` and its portal from `channels.unstable` in
+  [`nix/default.nix`](../nix/default.nix), so both hosts run the same build.
+  On `wily`, that build runs against stable's graphics drivers, so a mesa or
+  libgbm mismatch can break it; if it does, fall back to a backport request or
+  to letting `wily` lag with `kaizen.toml` limited to what both versions
+  accept.
+- **Drop when:** both hosts run umbriel 1.0.0 and pass these checks: compare
+  `umbriel config schema --json` for changed keys, run `compositor-test` and
+  `qml-test`, build both hosts (`wily` with `?submodules=1`), and test a live
+  `kaizen run -c umbriel` session on each physical machine with
+  `kaizen doctor` and `shell-smoke`.
+
 ## Outside kaizen
 
 Workarounds in the repository's `nix/` tree carried by kaizen hosts.
