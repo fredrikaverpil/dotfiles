@@ -165,6 +165,11 @@ func TestEdit(t *testing.T) {
 			want: &Investigation{ID: "aaaaaa", Status: "draft", Projects: []string{"a"}},
 		},
 		{
+			name: "any project",
+			req:  request{AnyProject: true},
+			want: &Investigation{ID: "aaaaaa", Status: "draft", Projects: []string{}, AnyProject: true},
+		},
+		{
 			name:    "a tag that is not configured",
 			req:     request{Tag: "staging"},
 			want:    &Investigation{ID: "aaaaaa", Status: "draft", Tag: "dev"},
@@ -186,6 +191,58 @@ func TestEdit(t *testing.T) {
 				assert.NilError(t, err)
 			}
 			assert.DeepEqual(t, d.items["aaaaaa"], tt.want)
+		})
+	}
+}
+
+func TestStartPrompt(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		projects   []string
+		anyProject bool
+		traceID    string
+		notes      string
+		want       string
+	}{
+		{
+			name:     "projects",
+			projects: []string{"a", "b"},
+			want:     "Investigate `a`, `b`.",
+		},
+		{
+			name:     "trace and notes",
+			projects: []string{"a"},
+			traceID:  "t",
+			notes:    "n",
+			want:     "Investigate trace `t` in `a`.\n\nn",
+		},
+		{
+			name:       "projects and any project",
+			projects:   []string{"a"},
+			anyProject: true,
+			notes:      "n",
+			want: "Investigate `a`. Any GCP project is in scope: follow the evidence into whichever projects it " +
+				"points to.\n\nn",
+		},
+		{
+			name:       "any project and trace",
+			anyProject: true,
+			traceID:    "t",
+			want: "Investigate trace `t`. Any GCP project is in scope: follow the evidence into whichever projects " +
+				"it points to.",
+		},
+		{
+			name:       "any project",
+			anyProject: true,
+			notes:      "n",
+			want: "Investigate. Any GCP project is in scope: follow the evidence into whichever projects it points " +
+				"to.\n\nn",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := startPrompt(tt.projects, tt.anyProject, tt.traceID, tt.notes)
+
+			assert.Equal(t, got, tt.want)
 		})
 	}
 }

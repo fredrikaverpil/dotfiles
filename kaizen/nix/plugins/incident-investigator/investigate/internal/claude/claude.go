@@ -44,10 +44,11 @@ type Result struct {
 // SQL and Spanner instances and their operations, listing Spanner databases, Service Health events and artifacts,
 // `bq ls`, `bq show`, Read and Grep are allowed; any other tool call is denied. Read and Grep reach only dir, the
 // turn's own saved tool output, sourceDirs and goModCache. With sourceDirs, read-only git in the repositories directly
-// under them, `investigate checkout` of one into dir, and LSP are allowed too.
+// under them, `investigate checkout` of one into dir, and LSP are allowed too. With anyProject, listing and describing
+// projects are allowed too.
 func Command(
 	dir, pluginDir string, sourceDirs []string, goModCache, model, effort, sessionID, instructions, prompt string,
-	resume bool,
+	resume, anyProject bool,
 ) *exec.Cmd {
 	session := "--session-id"
 	if resume {
@@ -87,6 +88,9 @@ func Command(
 		// Metadata and jobs only: bq query and head read rows.
 		"Bash(bq ls *)", "Bash(bq show *)",
 		"Read", "Grep",
+	}
+	if anyProject {
+		allowed = append(allowed, "Bash(gcloud projects list *)", "Bash(gcloud projects describe *)")
 	}
 	// bq writes its API log to the file --apilog names.
 	denied := []string{"Bash(bq * --apilog*)"}

@@ -40,6 +40,12 @@ function name(item) {
   return item.startedAt ? Qt.formatDateTime(new Date(item.startedAt), "yyyy-MM-dd HH:mm") : "New investigation"
 }
 
+// An investigation's projects, and whether its runs may query any; "" for neither.
+function projects(item) {
+  const names = item.projects.join(", ")
+  return !item.anyProject ? names : names ? names + ", any" : "any project"
+}
+
 // Whether an investigation's names, notes, alert or conversation contain query, ignoring case.
 function matches(item, query) {
   if (!query) return true

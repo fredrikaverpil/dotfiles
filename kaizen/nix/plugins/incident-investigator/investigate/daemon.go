@@ -41,6 +41,8 @@ type Investigation struct {
 	Projects        []string `json:"projects"`
 	// Project is the single project older state files hold; load moves it to Projects.
 	Project string `json:"project,omitempty"`
+	// AnyProject lets runs query any GCP project, Projects being where to start.
+	AnyProject bool `json:"anyProject"`
 	// Tag is one of the configured tags, "" for none.
 	Tag string `json:"tag"`
 	// EnvHint is the tag older state files hold; load moves it to Tag.
@@ -282,6 +284,7 @@ func (d *daemon) edit(inv *Investigation, req request) error {
 		return err
 	}
 	inv.Tag, inv.Projects, inv.TraceID, inv.Notes = req.Tag, cleanProjects(req.Projects), req.TraceID, req.Notes
+	inv.AnyProject = req.AnyProject
 	return d.save(inv)
 }
 
@@ -313,17 +316,10 @@ func (d *daemon) start(inv *Investigation) error {
 	}
 	inv.Projects, inv.TraceID = cleanProjects(inv.Projects), strings.TrimSpace(inv.TraceID)
 	notes := strings.TrimSpace(inv.Notes)
-	if len(inv.Projects) == 0 || (inv.TraceID == "" && notes == "") {
-		return fmt.Errorf("%s needs a project, and a trace id or notes", inv.ID)
+	if (len(inv.Projects) == 0 && !inv.AnyProject) || (inv.TraceID == "" && notes == "") {
+		return fmt.Errorf("%s needs a project or any project, and a trace id or notes", inv.ID)
 	}
-	names := "`" + strings.Join(inv.Projects, "`, `") + "`"
-	prompt := fmt.Sprintf("Investigate %s.", names)
-	if inv.TraceID != "" {
-		prompt = fmt.Sprintf("Investigate trace `%s` in %s.", inv.TraceID, names)
-	}
-	if notes != "" {
-		prompt += "\n\n" + notes
-	}
+	prompt := startPrompt(inv.Projects, inv.AnyProject, inv.TraceID, notes)
 	// A combined draft arrives with its sources' entities; a re-run starts over.
 	if inv.SessionID != "" {
 		inv.Entities = []claude.Entity{}
@@ -338,6 +334,28 @@ func (d *daemon) start(inv *Investigation) error {
 		}
 	}
 	return d.begin(inv, prompt+d.sourcesNote(), false)
+}
+
+// startPrompt is a new session's first message.
+func startPrompt(projects []string, anyProject bool, traceID, notes string) string {
+	var prompt string
+	switch {
+	case len(projects) == 0 && traceID != "":
+		prompt = fmt.Sprintf("Investigate trace `%s`.", traceID)
+	case len(projects) == 0:
+		prompt = "Investigate."
+	case traceID != "":
+		prompt = fmt.Sprintf("Investigate trace `%s` in `%s`.", traceID, strings.Join(projects, "`, `"))
+	default:
+		prompt = fmt.Sprintf("Investigate `%s`.", strings.Join(projects, "`, `"))
+	}
+	if anyProject {
+		prompt += " Any GCP project is in scope: follow the evidence into whichever projects it points to."
+	}
+	if notes != "" {
+		prompt += "\n\n" + notes
+	}
+	return prompt
 }
 
 // followup continues a finished investigation's session.
@@ -413,20 +431,21 @@ func (d *daemon) branch(src *Investigation, index int, text string) (string, err
 		return "", errors.New("empty message")
 	}
 	inv := &Investigation{
-		ID:        d.newID(),
-		Status:    "draft",
-		Tag:       src.Tag,
-		Projects:  slices.Clone(src.Projects),
-		TraceID:   src.TraceID,
-		Notes:     src.Notes,
-		Alert:     src.Alert,
-		CreatedAt: now(),
-		Model:     src.Model,
-		Effort:    src.Effort,
-		SessionID: uuid.New().String(),
-		StartedAt: now(),
-		Messages:  append(slices.Clone(src.Messages[:index]), claude.Message{Kind: "user", Text: text}),
-		Entities:  []claude.Entity{},
+		ID:         d.newID(),
+		Status:     "draft",
+		Tag:        src.Tag,
+		Projects:   slices.Clone(src.Projects),
+		AnyProject: src.AnyProject,
+		TraceID:    src.TraceID,
+		Notes:      src.Notes,
+		Alert:      src.Alert,
+		CreatedAt:  now(),
+		Model:      src.Model,
+		Effort:     src.Effort,
+		SessionID:  uuid.New().String(),
+		StartedAt:  now(),
+		Messages:   append(slices.Clone(src.Messages[:index]), claude.Message{Kind: "user", Text: text}),
+		Entities:   []claude.Entity{},
 	}
 	if index > 0 {
 		inv.Title, inv.Entities = src.Title, slices.Clone(src.Entities)
@@ -517,7 +536,7 @@ func (d *daemon) begin(inv *Investigation, prompt string, resume bool) error {
 	inv.Status, inv.Error, inv.FinishedAt = "running", "", 0
 	inv.ClaudeConfigDir = d.claudeConfigDir
 	d.turns[inv.ID] = &turn{}
-	go d.runTurn(inv.ID, inv.SessionID, inv.Model, inv.Effort, prompt, resume)
+	go d.runTurn(inv.ID, inv.SessionID, inv.Model, inv.Effort, prompt, resume, inv.AnyProject)
 	return d.save(inv)
 }
 
@@ -548,8 +567,8 @@ func (d *daemon) remove(inv *Investigation) error {
 }
 
 // runTurn runs one claude turn and records how it ended.
-func (d *daemon) runTurn(id, sessionID, model, effort, prompt string, resume bool) {
-	err := d.execTurn(id, sessionID, model, effort, prompt, resume)
+func (d *daemon) runTurn(id, sessionID, model, effort, prompt string, resume, anyProject bool) {
+	err := d.execTurn(id, sessionID, model, effort, prompt, resume, anyProject)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	t := d.turns[id]
@@ -572,7 +591,7 @@ func (d *daemon) runTurn(id, sessionID, model, effort, prompt string, resume boo
 	}
 }
 
-func (d *daemon) execTurn(id, sessionID, model, effort, prompt string, resume bool) error {
+func (d *daemon) execTurn(id, sessionID, model, effort, prompt string, resume, anyProject bool) error {
 	instructions, err := d.instructions()
 	if err != nil {
 		return err
@@ -592,7 +611,7 @@ func (d *daemon) execTurn(id, sessionID, model, effort, prompt string, resume bo
 	}
 	defer func() { _ = transcript.Close() }()
 	cmd := claude.Command(dir, d.pluginDir, d.sourceDirs, d.goModCache, model, effort, sessionID, instructions, prompt,
-		resume)
+		resume, anyProject)
 	cmd.Env = append(os.Environ(),
 		"CLAUDE_CONFIG_DIR="+d.claudeConfigDir,
 		// For `investigate checkout`.

@@ -38,7 +38,7 @@ const usage = `usage: investigate <verb> [args]
                                  and module cache (default: go env GOMODCACHE) serve the LSP
   draft [-tag T]                 create a draft from NOTIFICATION_* and INVESTIGATE_TAG, show it in the window;
                                  a failure shows a notification
-  edit ID [-projects P,Q] [-tag T] [-trace-id T] [-notes N]
+  edit ID [-projects P,Q] [-any-project] [-tag T] [-trace-id T] [-notes N]
                                  set a draft's fields; omitted ones are cleared
   tag ID [T]                     set the tag of an investigation in any status; none clears it
   start ID...                    run investigations, or re-run finished ones
@@ -121,6 +121,7 @@ func run(args []string) error {
 		}
 		flags := flag.NewFlagSet("edit", flag.ContinueOnError)
 		projects := flags.String("projects", "", "comma-separated GCP project ids")
+		anyProject := flags.Bool("any-project", false, "let runs query any GCP project")
 		tag := flags.String("tag", "", "tag")
 		traceID := flags.String("trace-id", "", "trace id")
 		notes := flags.String("notes", "", "notes for Claude")
@@ -130,12 +131,13 @@ func run(args []string) error {
 		_, err := call(
 			socket,
 			request{
-				Verb:     verb,
-				ID:       args[0],
-				Tag:      *tag,
-				Projects: strings.Split(*projects, ","),
-				TraceID:  *traceID,
-				Notes:    *notes,
+				Verb:       verb,
+				ID:         args[0],
+				Tag:        *tag,
+				Projects:   strings.Split(*projects, ","),
+				AnyProject: *anyProject,
+				TraceID:    *traceID,
+				Notes:      *notes,
 			},
 		)
 		return err
@@ -340,18 +342,19 @@ func readJSONC(path string, v any) error {
 
 // request is one verb sent to the daemon; it answers with a response.
 type request struct {
-	Verb     string   `json:"verb"`
-	ID       string   `json:"id,omitempty"`
-	Tag      string   `json:"tag,omitempty"`
-	Alert    *Alert   `json:"alert,omitempty"`
-	Projects []string `json:"projects,omitempty"`
-	TraceID  string   `json:"traceId,omitempty"`
-	Notes    string   `json:"notes,omitempty"`
-	Text     string   `json:"text,omitempty"`
-	IDs      []string `json:"ids,omitempty"`
-	Index    int      `json:"index,omitempty"`
-	Model    string   `json:"model,omitempty"`
-	Effort   string   `json:"effort,omitempty"`
+	Verb       string   `json:"verb"`
+	ID         string   `json:"id,omitempty"`
+	Tag        string   `json:"tag,omitempty"`
+	Alert      *Alert   `json:"alert,omitempty"`
+	Projects   []string `json:"projects,omitempty"`
+	AnyProject bool     `json:"anyProject,omitempty"`
+	TraceID    string   `json:"traceId,omitempty"`
+	Notes      string   `json:"notes,omitempty"`
+	Text       string   `json:"text,omitempty"`
+	IDs        []string `json:"ids,omitempty"`
+	Index      int      `json:"index,omitempty"`
+	Model      string   `json:"model,omitempty"`
+	Effort     string   `json:"effort,omitempty"`
 }
 
 type response struct {

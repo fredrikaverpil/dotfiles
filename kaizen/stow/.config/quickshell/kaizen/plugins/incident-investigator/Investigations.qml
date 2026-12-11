@@ -273,6 +273,8 @@ Column {
             goTo(arg);
         else if (action === "project" && form)
             form.toggle(arg);
+        else if (action === "anyProject" && form)
+            form.anyProject = !form.anyProject;
         else if (action === "focusTrace" && form)
             form.focusTrace();
         else if (action === "focusNotes" && form)
@@ -985,9 +987,17 @@ Column {
         property color accent: root.shell.palette.dim
         // Returns the menu's rows.
         property var rows: () => []
+        // A checkable chip toggles in place of a menu, showing its name either way.
+        property bool checkable: false
+        property bool checked: false
+
+        signal toggled
 
         function popup() {
-            root.menuRequested(rows, mapToItem(null, 0, 0, width, height), activeFocus);
+            if (checkable)
+                toggled();
+            else
+                root.menuRequested(rows, mapToItem(null, 0, 0, width, height), activeFocus);
         }
 
         width: chipRow.implicitWidth + 20
@@ -1010,17 +1020,17 @@ Column {
                 color: chipValue.color
                 font.family: Ui.Fonts.mono
                 font.pixelSize: 14
-                text: chip.icon
+                text: chip.checkable ? (chip.checked ? Format.icons.checkOn : Format.icons.check) : chip.icon
             }
 
             Text {
                 id: chipValue
                 width: Math.min(implicitWidth, 160)
                 elide: Text.ElideLeft
-                color: chip.value ? root.shell.palette.fg : root.shell.palette.off
+                color: (chip.checkable ? chip.checked : chip.value) ? root.shell.palette.fg : root.shell.palette.off
                 font.family: Ui.Fonts.mono
                 font.pixelSize: 12
-                text: chip.value || chip.name
+                text: chip.checkable ? chip.name : chip.value || chip.name
             }
         }
 
@@ -1082,7 +1092,7 @@ Column {
         readonly property string marks: (modelData.alert ? "  ·  " + Format.icons.alert : "") + (modelData.combined ? "  ·  " + Format.icons.combined : "")
 
         // The project and the age on separate lines when they do not fit on one.
-        readonly property string subtitle: (modelData.projects.join(", ") || "no project") + "  ·  " + Format.ago(modelData.createdAt) + marks
+        readonly property string subtitle: (Format.projects(modelData) || "no project") + "  ·  " + Format.ago(modelData.createdAt) + marks
         readonly property bool stacked: subtitleMetrics.width > width - 44
 
         // Clear of the list's scrollbar while it shows.
@@ -1205,7 +1215,7 @@ Column {
                 color: root.shell.palette.off
                 font.family: Ui.Fonts.mono
                 font.pixelSize: 11
-                text: row.stacked ? (row.modelData.projects.join(", ") || "no project") : row.subtitle
+                text: row.stacked ? (Format.projects(row.modelData) || "no project") : row.subtitle
             }
 
             Text {
@@ -1461,12 +1471,13 @@ Column {
         required property string itemId
         required property var item
         property var projects: []
+        property bool anyProject: false
         property string tag: ""
         property bool loaded: false
 
         function save() {
             saveLater.stop();
-            root.run(["edit", itemId, "-projects=" + projects.join(","), "-tag=" + tag, "-trace-id=" + traceField.text, "-notes=" + notesField.text]);
+            root.run(["edit", itemId, "-projects=" + projects.join(","), "-any-project=" + anyProject, "-tag=" + tag, "-trace-id=" + traceField.text, "-notes=" + notesField.text]);
         }
 
         function focusNotes() {
@@ -1484,6 +1495,7 @@ Column {
                     id: itemId,
                     tag: tag,
                     projects: projects,
+                    anyProject: anyProject,
                     choices: [...new Set(root.projects.concat(projects))],
                     combined: item.combined || []
                 })
@@ -1510,10 +1522,12 @@ Column {
         }
 
         onProjectsChanged: changed()
+        onAnyProjectChanged: changed()
         onTagChanged: changed()
         // Filled once: a binding would overwrite typing on every reload.
         Component.onCompleted: {
             projects = item.projects.slice();
+            anyProject = item.anyProject === true;
             tag = item.tag;
             traceField.text = item.traceId;
             notesField.text = item.notes;
@@ -1593,6 +1607,13 @@ Column {
                     name: "Projects"
                     value: form.projects.join(", ")
                     rows: () => Actions.submenuRows(form.menuScope().rows, "projects")
+                }
+
+                Chip {
+                    name: "Any project"
+                    checkable: true
+                    checked: form.anyProject
+                    onToggled: form.anyProject = !form.anyProject
                 }
 
                 SettingChips {}
@@ -1722,7 +1743,7 @@ Column {
         Meta {
             width: parent.width
             elide: Text.ElideRight
-            text: detail.item.status + "  ·  " + detail.item.projects.join(", ") + "  ·  started " + Format.ago(detail.item.startedAt) + (detail.item.finishedAt ? "  ·  took " + Format.duration(detail.item.finishedAt - detail.item.startedAt) : "") + "  ·  $" + detail.item.costUsd.toFixed(2)
+            text: detail.item.status + "  ·  " + Format.projects(detail.item) + "  ·  started " + Format.ago(detail.item.startedAt) + (detail.item.finishedAt ? "  ·  took " + Format.duration(detail.item.finishedAt - detail.item.startedAt) : "") + "  ·  $" + detail.item.costUsd.toFixed(2)
         }
 
         Row {

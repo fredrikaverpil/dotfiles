@@ -51,6 +51,49 @@ TestCase {
         compare(got, data.want);
     }
 
+    function test_projects_data() {
+        return [
+            {
+                tag: "none",
+                item: {
+                    projects: [],
+                    anyProject: false
+                },
+                want: ""
+            },
+            {
+                tag: "projects",
+                item: {
+                    projects: ["p-dev", "p-prod"],
+                    anyProject: false
+                },
+                want: "p-dev, p-prod"
+            },
+            {
+                tag: "any project",
+                item: {
+                    projects: [],
+                    anyProject: true
+                },
+                want: "any project"
+            },
+            {
+                tag: "projects and any",
+                item: {
+                    projects: ["p-dev"],
+                    anyProject: true
+                },
+                want: "p-dev, any"
+            }
+        ];
+    }
+
+    function test_projects(data) {
+        const got = Format.projects(data.item);
+
+        compare(got, data.want);
+    }
+
     function test_matches_data() {
         const item = {
             title: "Spanner abort",

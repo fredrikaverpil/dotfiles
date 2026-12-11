@@ -122,9 +122,16 @@ flowchart LR
 - **Property chips:** Each chip shows its current value, or its label in `off`
   when unset. Clicking a chip or pressing `Enter`/`Space` while focused opens
   its anchored submenu (matching the palette submenu of the same name). Drafts
-  show **Tag**, **Projects**, **Model**, and **Effort** under the notes field.
-  To add a new project, type its ID in **Projects ›** (or pick
+  show **Tag**, **Projects**, **Any project**, **Model**, and **Effort** under
+  the notes field. To add a new project, type its ID in **Projects ›** (or pick
   **Add a project…** first, which focuses the filter field) and press `Enter`.
+- **Any project:** By default a run is told to investigate the projects the
+  draft names, and it needs at least one. Checking **Any project** (also in
+  the palette, `edit -any-project`) lets a draft start with no projects, tells
+  the run that any GCP project is in scope, and allows
+  `gcloud projects list|describe`. Branches keep the setting. The project
+  limit is a prompt instruction, not a tool rule: with or without it, the
+  allowed commands accept any `--project`.
 - **Filtering and tagging:** **Filter** below the search box (or **Filter ›**
   in the palette) filters by tag (with counts from `settings.json`) or by
   project. Active filters appear as dismissible chips beside the button.
@@ -233,6 +240,7 @@ notify-send -a Slack "[workspace] in #alerts-dev" \
     continues)
   - BigQuery: `bq ls`, `bq show` (metadata and jobs only—`bq query`,
     `bq head`, and `--apilog` are denied)
+  - Projects, with **Any project** only: `gcloud projects list|describe`
   - Tools: `Read`, `Grep`
 - **Log buckets:** Request searches skip `_Required`; runs query `_Required`
   only for system events and admin activity when a managed service fails.

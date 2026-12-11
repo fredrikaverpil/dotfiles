@@ -681,6 +681,7 @@ TestCase {
                     id: "a",
                     tag: "",
                     projects: [],
+                    anyProject: false,
                     choices: [],
                     combined: []
                 },
@@ -690,7 +691,7 @@ TestCase {
                         glyph: Format.icons.filter,
                         hasChildren: true,
                         children: [add]
-                    })].concat(fields))
+                    }), check("anyProject", "Any project", false, "anyProject", "")].concat(fields))
             },
             {
                 tag: "tagged with a project",
@@ -701,6 +702,7 @@ TestCase {
                     id: "a",
                     tag: "prod",
                     projects: ["p-prod"],
+                    anyProject: true,
                     choices: ["p-dev", "p-prod"],
                     combined: []
                 },
@@ -711,7 +713,7 @@ TestCase {
                         detail: "p-prod",
                         hasChildren: true,
                         children: [check("projects.p-dev", "p-dev", false, "project", "p-dev"), check("projects.p-prod", "p-prod", true, "project", "p-prod"), add]
-                    }), tagMenu("prod")].concat(fields))
+                    }), check("anyProject", "Any project", true, "anyProject", ""), tagMenu("prod")].concat(fields))
             },
             {
                 tag: "combined",
@@ -722,6 +724,7 @@ TestCase {
                     id: "a",
                     tag: "",
                     projects: [],
+                    anyProject: false,
                     choices: [],
                     combined: ["b", "gone"]
                 },
@@ -731,7 +734,7 @@ TestCase {
                         glyph: Format.icons.filter,
                         hasChildren: true,
                         children: [add]
-                    })].concat(fields, [sourcesMenu]))
+                    }), check("anyProject", "Any project", false, "anyProject", "")].concat(fields, [sourcesMenu]))
             }
         ];
     }

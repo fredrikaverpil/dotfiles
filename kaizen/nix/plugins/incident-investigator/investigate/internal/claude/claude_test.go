@@ -189,12 +189,22 @@ func TestCommand(t *testing.T) {
 		name         string
 		sourceDirs   []string
 		instructions string
+		anyProject   bool
 		want         []string
 	}{
 		{
 			name: "logs only",
 			want: slices.Concat(
 				base, []string{"--tools", "Bash,Read,Grep"}, allowed, []string{"--disallowedTools", "Bash(bq * --apilog*)"},
+			),
+		},
+		{
+			name:       "any project",
+			anyProject: true,
+			want: slices.Concat(
+				base, []string{"--tools", "Bash,Read,Grep"}, allowed,
+				[]string{"Bash(gcloud projects list *)", "Bash(gcloud projects describe *)"},
+				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
 			),
 		},
 		{
@@ -216,7 +226,8 @@ func TestCommand(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			cmd := Command("/run", "/plugin", tt.sourceDirs, "/gomod", "m", "e", "s", tt.instructions, "prompt", false)
+			cmd := Command("/run", "/plugin", tt.sourceDirs, "/gomod", "m", "e", "s", tt.instructions, "prompt", false,
+				tt.anyProject)
 
 			assert.DeepEqual(t, cmd.Args, tt.want)
 		})

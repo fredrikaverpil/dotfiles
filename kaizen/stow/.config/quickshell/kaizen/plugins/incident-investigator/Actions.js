@@ -173,16 +173,17 @@ function listRows(state) {
   return rows
 }
 
-// The shown draft's form. draft: id, tag and projects as the form holds them,
-// choices, every project it can pick, and combined, the ids it was drafted
-// from. Projects › adds what is typed in it.
+// The shown draft's form. draft: id, tag, projects and anyProject as the form
+// holds them, choices, every project it can pick, and combined, the ids it was
+// drafted from. Projects › adds what is typed in it.
 function draftRows(state, draft) {
   var rows = [
     row({ key: "run", text: "Run", glyph: Format.icons.play, keys: ["Ctrl", "Enter"], action: "run" }),
     row({ key: "discard", text: "Discard", glyph: Format.icons.trash, action: "discard" }),
     submenu({ key: "projects", text: "Projects", glyph: Format.icons.filter, detail: draft.projects.join(", ") }, draft.choices.map(function(project) {
       return check("projects." + project, project, draft.projects.indexOf(project) >= 0, "project", project)
-    }).concat([row({ key: "projects.add", text: "Add a project…", glyph: Format.icons.plus, adds: true, action: "project" })]))
+    }).concat([row({ key: "projects.add", text: "Add a project…", glyph: Format.icons.plus, adds: true, action: "project" })])),
+    check("anyProject", "Any project", draft.anyProject, "anyProject", "")
   ]
   if (state.tags.length)
     rows.push(tagMenu(state.tags, draft.tag))

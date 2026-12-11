@@ -5,7 +5,10 @@ logs.
 
 Input: one or more GCP project ids (`P` is each in turn), and a trace id string
 `T`, notes, or both. With several projects, search each of them, and look for
-what connects them. Without `T`, take the filter and time range from the notes,
+what connects them. When the prompt puts any GCP project in scope, it may name
+no project at all: take `P` from the notes or alert, follow the evidence into
+other projects, and `gcloud projects list` and `gcloud projects describe` are
+allowed to find them. Without `T`, take the filter and time range from the notes,
 such as an alert (below) or a Logs Explorer URL's `query` and time, and use them
 in place of `trace:"T"` and `--freshness` in the steps below. Notes may combine
 earlier investigations of other projects too.
