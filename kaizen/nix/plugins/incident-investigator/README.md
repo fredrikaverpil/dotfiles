@@ -44,6 +44,11 @@ may be absolute or start with `~/`.
   // Regexes whose first capture group extracts GCP project IDs from alert text
   // that has no GCP alert URL.
   "projectPatterns": ["\\bproject_id=([a-z][a-z0-9-]{4,28}[a-z0-9])\\b"],
+
+  // Plugins installed in claudeConfigDir whose MCP servers runs load, and the
+  // MCP tools runs may call, by exact name.
+  "plugins": ["my-plugin@my-marketplace"],
+  "mcpTools": ["mcp__plugin_my-plugin_my_server__item_show"],
 }
 ```
 
@@ -55,6 +60,8 @@ may be absolute or start with `~/`.
 | `tags` | `[]` | list of `{ name, color }` where `color` is a palette role |
 | `entityPatterns` | `[]` | `{ kind, regex }` (`user` or `organization`), first capture group is the ID |
 | `projectPatterns` | `[]` | regexes whose first capture group extracts a project from alerts without URLs |
+| `plugins` | `[]` | `name@marketplace` ids of plugins installed in `claudeConfigDir`, for their MCP servers (see [MCP servers](#mcp-servers)) |
+| `mcpTools` | `[]` | exact names of the MCP tools runs may call; wildcards are rejected |
 
 An unknown field or a missing/invalid config file prevents the daemon from
 starting; `kaizen doctor` reports the exact reason.
@@ -265,6 +272,24 @@ notify-send -a Slack "[workspace] in #alerts-dev" \
   `GOTOOLCHAIN=local`. Definitions in external modules open from `~/go/pkg/mod`
   at the version pinned by the checkout's `go.mod`; uncached modules are not
   downloaded, and only lookups into them fail.
+
+## MCP servers
+
+Runs load no MCP server unless `plugins` names one. Each turn looks the plugin
+up in `claudeConfigDir`'s `plugins/installed_plugins.json` and passes its
+install path to `--plugin-dir`, so a plugin update applies on the next turn.
+The plugin's MCP servers then load with the OAuth tokens the profile already
+holds: log in once from an interactive `claude` session under that profile.
+
+- With `plugins`, runs drop `--strict-mcp-config` (which would skip the
+  plugins' servers too) and set `ENABLE_CLAUDEAI_MCP_SERVERS=false`, so the
+  account's claude.ai connectors stay out.
+- A plugin's tools are listed but denied unless `mcpTools` names them; list
+  only tools that read. A wildcard such as `mcp__server__*`, or a server's
+  name alone, is rejected, since it would allow the server's write tools too.
+- A plugin loads whole: hooks it ships may run commands outside these rules.
+  List only plugins you trust, and check they ship no `hooks`.
+- The plugin's skills load but stay unused: runs have no `Skill` tool.
 
 ## Where things live
 

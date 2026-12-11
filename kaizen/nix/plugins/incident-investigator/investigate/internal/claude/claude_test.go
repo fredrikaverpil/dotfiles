@@ -166,11 +166,12 @@ func TestCommand(t *testing.T) {
 	sourceDir := t.TempDir()
 	assert.NilError(t, os.Mkdir(filepath.Join(sourceDir, "svc"), 0o700))
 	repo := filepath.Join(sourceDir, "svc")
-	base := []string{
+	head := []string{
 		"claude", "-p", "--session-id", "s", "--model", "m", "--effort", "e", "--output-format", "stream-json", "--verbose",
-		"--plugin-dir", "/plugin", "--restricted", "--strict-mcp-config", "--permission-mode", "dontAsk",
-		"--max-budget-usd", "5",
+		"--plugin-dir", "/plugin",
 	}
+	tail := []string{"--permission-mode", "dontAsk", "--max-budget-usd", "5"}
+	base := slices.Concat(head, []string{"--restricted", "--strict-mcp-config"}, tail)
 	allowed := []string{
 		"--allowedTools", "Bash(gcloud logging read *)", "Bash(gcloud logging buckets list *)",
 		"Bash(gcloud alpha monitoring alerts describe *)", "Bash(gcloud alpha monitoring alerts list *)",
@@ -190,6 +191,8 @@ func TestCommand(t *testing.T) {
 		sourceDirs   []string
 		instructions string
 		anyProject   bool
+		plugins      []string
+		mcpTools     []string
 		want         []string
 	}{
 		{
@@ -204,6 +207,16 @@ func TestCommand(t *testing.T) {
 			want: slices.Concat(
 				base, []string{"--tools", "Bash,Read,Grep"}, allowed,
 				[]string{"Bash(gcloud projects list *)", "Bash(gcloud projects describe *)"},
+				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
+			),
+		},
+		{
+			name:     "plugins and mcp tools",
+			plugins:  []string{"/cache/a", "/cache/b"},
+			mcpTools: []string{"mcp__plugin_a_a__show"},
+			want: slices.Concat(
+				head, []string{"--plugin-dir", "/cache/a", "--plugin-dir", "/cache/b", "--restricted"}, tail,
+				[]string{"--tools", "Bash,Read,Grep"}, allowed, []string{"mcp__plugin_a_a__show"},
 				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
 			),
 		},
@@ -227,7 +240,7 @@ func TestCommand(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cmd := Command("/run", "/plugin", tt.sourceDirs, "/gomod", "m", "e", "s", tt.instructions, "prompt", false,
-				tt.anyProject)
+				tt.anyProject, tt.plugins, tt.mcpTools)
 
 			assert.DeepEqual(t, cmd.Args, tt.want)
 		})

@@ -454,6 +454,8 @@ func TestReadConfig(t *testing.T) {
 		Tags             []Tag
 		Patterns         []pattern
 		ProjectPatterns  []string
+		Plugins          []string
+		MCPTools         []string
 	}
 	builtIn := []pattern{
 		{"user", `\busers/([A-Za-z0-9][A-Za-z0-9_.|@~-]*)`},
@@ -475,6 +477,8 @@ func TestReadConfig(t *testing.T) {
 				"tags": [{"name": "prod", "color": "rose"}],
 				"entityPatterns": [{"kind": "user", "regex": "member_id=(\\w+)"}],
 				"projectPatterns": ["project_id=([\\w-]+)"],
+				"plugins": ["incident-io@claude-plugins-official"],
+				"mcpTools": ["mcp__plugin_incident-io_incident_io__incident_show"],
 			}`,
 			want: result{
 				ClaudeConfigDir:  "/home/me/.claude-work",
@@ -483,6 +487,8 @@ func TestReadConfig(t *testing.T) {
 				Tags:             []Tag{{"prod", "rose"}},
 				Patterns:         append(builtIn, pattern{"user", `member_id=(\w+)`}),
 				ProjectPatterns:  []string{`project_id=([\w-]+)`},
+				Plugins:          []string{"incident-io@claude-plugins-official"},
+				MCPTools:         []string{"mcp__plugin_incident-io_incident_io__incident_show"},
 			},
 		},
 		{
@@ -513,6 +519,26 @@ func TestReadConfig(t *testing.T) {
 			wantErr: "want a group",
 		},
 		{
+			name:    "a plugin without a marketplace",
+			file:    `{"claudeConfigDir": "/c", "plugins": ["incident-io"]}`,
+			wantErr: "want name@marketplace",
+		},
+		{
+			name:    "an mcp tool wildcard",
+			file:    `{"claudeConfigDir": "/c", "mcpTools": ["mcp__plugin_incident-io_incident_io__*"]}`,
+			wantErr: "want an exact mcp__SERVER__TOOL name",
+		},
+		{
+			name:    "an mcp server without a tool",
+			file:    `{"claudeConfigDir": "/c", "mcpTools": ["mcp__plugin_incident-io_incident_io"]}`,
+			wantErr: "want an exact mcp__SERVER__TOOL name",
+		},
+		{
+			name:    "a tool that is not mcp",
+			file:    `{"claudeConfigDir": "/c", "mcpTools": ["Bash(rm *)"]}`,
+			wantErr: "want an exact mcp__SERVER__TOOL name",
+		},
+		{
 			name:    "an invalid project pattern",
 			file:    `{"claudeConfigDir": "/c", "projectPatterns": ["("]}`,
 			wantErr: "project pattern",
@@ -534,6 +560,8 @@ func TestReadConfig(t *testing.T) {
 				SourceDirs:       cfg.sourceDirs,
 				InstructionFiles: cfg.instructionFiles,
 				Tags:             cfg.tags,
+				Plugins:          cfg.claudePlugins,
+				MCPTools:         cfg.mcpTools,
 			}
 			for _, p := range cfg.entityPatterns {
 				got.Patterns = append(got.Patterns, pattern{p.Kind, p.Regexp.String()})

@@ -45,10 +45,11 @@ type Result struct {
 // `bq ls`, `bq show`, Read and Grep are allowed; any other tool call is denied. Read and Grep reach only dir, the
 // turn's own saved tool output, sourceDirs and goModCache. With sourceDirs, read-only git in the repositories directly
 // under them, `investigate checkout` of one into dir, and LSP are allowed too. With anyProject, listing and describing
-// projects are allowed too.
+// projects are allowed too. plugins are more plugin directories, whose MCP servers load; of their tools, only
+// mcpTools are allowed. Without plugins, no MCP server loads.
 func Command(
 	dir, pluginDir string, sourceDirs []string, goModCache, model, effort, sessionID, instructions, prompt string,
-	resume, anyProject bool,
+	resume, anyProject bool, plugins, mcpTools []string,
 ) *exec.Cmd {
 	session := "--session-id"
 	if resume {
@@ -62,12 +63,20 @@ func Command(
 		"--output-format", "stream-json",
 		"--verbose",
 		"--plugin-dir", pluginDir,
-		// Ignores the user's settings, plugins and MCP servers, and confines Read and Grep to dir.
-		"--restricted",
-		"--strict-mcp-config",
+	}
+	for _, plugin := range plugins {
+		args = append(args, "--plugin-dir", plugin)
+	}
+	// Ignores the user's settings and plugins, and confines Read and Grep to dir.
+	args = append(args, "--restricted")
+	// Without it, the plugins' MCP servers load too; the caller turns off claude.ai's.
+	if len(plugins) == 0 {
+		args = append(args, "--strict-mcp-config")
+	}
+	args = append(args,
 		"--permission-mode", "dontAsk",
 		"--max-budget-usd", "5",
-	}
+	)
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
@@ -92,6 +101,7 @@ func Command(
 	if anyProject {
 		allowed = append(allowed, "Bash(gcloud projects list *)", "Bash(gcloud projects describe *)")
 	}
+	allowed = append(allowed, mcpTools...)
 	// bq writes its API log to the file --apilog names.
 	denied := []string{"Bash(bq * --apilog*)"}
 	if len(sourceDirs) > 0 {

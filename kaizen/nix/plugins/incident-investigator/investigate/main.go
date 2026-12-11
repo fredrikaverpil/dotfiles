@@ -32,10 +32,11 @@ const usage = `usage: investigate <verb> [args]
   serve [-config FILE] [-dir DIR] [-tool-path PATH] [-go-mod-cache DIR]
                                  run the daemon in STATE_DIRECTORY; the config (JSONC, default
                                  ~/.config/kaizen/plugins/incident-investigator.jsonc) holds the Claude Code profile,
-                                 source dirs, instruction files, tags, entity and project patterns, the plugin's
-                                 dir (default ~/.config/quickshell/kaizen/plugins/incident-investigator) its
-                                 instructions.md and the claude-plugin/ serving gopls, and the tool path (go, gopls)
-                                 and module cache (default: go env GOMODCACHE) serve the LSP
+                                 source dirs, instruction files, tags, entity and project patterns, and plugins and
+                                 MCP tools, the plugin's dir (default
+                                 ~/.config/quickshell/kaizen/plugins/incident-investigator) its instructions.md and
+                                 the claude-plugin/ serving gopls, and the tool path (go, gopls) and module cache
+                                 (default: go env GOMODCACHE) serve the LSP
   draft [-tag T]                 create a draft from NOTIFICATION_* and INVESTIGATE_TAG, show it in the window;
                                  a failure shows a notification
   edit ID [-projects P,Q] [-any-project] [-tag T] [-trace-id T] [-notes N]
@@ -213,7 +214,8 @@ func runServe(logger *slog.Logger, socket string, args []string) error {
 	configFile := flags.String(
 		"config",
 		filepath.Join(configDir, "kaizen", "plugins", "incident-investigator.jsonc"),
-		"JSONC file with the profile, source dirs, instruction files, tags, entity and project patterns",
+		"JSONC file with the profile, source dirs, instruction files, tags, entity and project patterns, "+
+			"plugins and MCP tools",
 	)
 	dir := flags.String(
 		"dir",
@@ -249,8 +251,8 @@ func runServe(logger *slog.Logger, socket string, args []string) error {
 }
 
 // readConfig reads the -config file: the profile, the source dirs, the instruction files after the plugin's own,
-// the tags, the entity patterns besides the built-in ones, and the project patterns. A path is absolute or starts
-// with ~/.
+// the tags, the entity patterns besides the built-in ones, the project patterns, the plugins whose MCP servers runs
+// load and the MCP tools they may call. A path is absolute or starts with ~/.
 func readConfig(path string) (config, error) {
 	var file struct {
 		ClaudeConfigDir  string   `json:"claudeConfigDir"`
@@ -262,6 +264,8 @@ func readConfig(path string) (config, error) {
 			Regex string `json:"regex"`
 		} `json:"entityPatterns"`
 		ProjectPatterns []string `json:"projectPatterns"`
+		Plugins         []string `json:"plugins"`
+		MCPTools        []string `json:"mcpTools"`
 	}
 	// Never null in settings.json.
 	file.Tags = []Tag{}
@@ -320,6 +324,20 @@ func readConfig(path string) (config, error) {
 		}
 		cfg.projectPatterns = append(cfg.projectPatterns, re)
 	}
+	for _, id := range file.Plugins {
+		if name, marketplace, ok := strings.Cut(id, "@"); !ok || name == "" || marketplace == "" {
+			return config{}, fmt.Errorf("plugin %q: want name@marketplace", id)
+		}
+	}
+	// Exact names keep runs read-only: a wildcard, or a server's name alone, would allow its write tools too.
+	for _, tool := range file.MCPTools {
+		rest, isMCP := strings.CutPrefix(tool, "mcp__")
+		server, name, ok := strings.Cut(rest, "__")
+		if !isMCP || !ok || server == "" || name == "" || strings.ContainsAny(tool, "*() ") {
+			return config{}, fmt.Errorf("mcp tool %q: want an exact mcp__SERVER__TOOL name", tool)
+		}
+	}
+	cfg.claudePlugins, cfg.mcpTools = file.Plugins, file.MCPTools
 	return cfg, nil
 }
 

@@ -109,6 +109,10 @@ type config struct {
 	entityPatterns []claude.EntityPattern
 	// projectPatterns find the projects in an alert without a link; the first group is the project.
 	projectPatterns []*regexp.Regexp
+	// claudePlugins are installed plugin ids (name@marketplace) whose MCP servers runs load.
+	claudePlugins []string
+	// mcpTools are the MCP tools runs may call, by exact name.
+	mcpTools []string
 }
 
 type daemon struct {
@@ -610,10 +614,21 @@ func (d *daemon) execTurn(id, sessionID, model, effort, prompt string, resume, a
 		return fmt.Errorf("open transcript: %v", err)
 	}
 	defer func() { _ = transcript.Close() }()
+	// Resolved on each turn, so a plugin update applies without a restart.
+	plugins := make([]string, 0, len(d.claudePlugins))
+	for _, id := range d.claudePlugins {
+		plugin, err := claude.InstalledPlugin(d.claudeConfigDir, id)
+		if err != nil {
+			return err
+		}
+		plugins = append(plugins, plugin)
+	}
 	cmd := claude.Command(dir, d.pluginDir, d.sourceDirs, d.goModCache, model, effort, sessionID, instructions, prompt,
-		resume, anyProject)
+		resume, anyProject, plugins, d.mcpTools)
 	cmd.Env = append(os.Environ(),
 		"CLAUDE_CONFIG_DIR="+d.claudeConfigDir,
+		// Only the plugins' MCP servers load, not the account's claude.ai connectors.
+		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
 		// For `investigate checkout`.
 		"INVESTIGATE_RUN_DIR="+dir, "INVESTIGATE_SOURCE_DIRS="+strings.Join(d.sourceDirs, string(os.PathListSeparator)),
 		// git never writes to the clones' .git; go and gopls never download modules or toolchains.
