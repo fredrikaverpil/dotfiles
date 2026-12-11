@@ -47,7 +47,11 @@ Item {
 
     function clear() {
         input.text = "";
+        prompting = false;
     }
+
+    // Set once an adds row ran without a query: the search row asks for one.
+    property bool prompting: false
 
     // Set while there is no row to select yet: tray menus fill after opening.
     property bool firstPending: false
@@ -65,7 +69,10 @@ Item {
         const row = shownRows[current];
         if (!row || row.isSeparator || !row.enabled)
             return;
-        if (row.hasChildren)
+        if (row.adds && !query.trim()) {
+            prompting = true;
+            focusSearch();
+        } else if (row.hasChildren)
             openRequested(row, selectFirst);
         else
             runRequested(row);
@@ -195,7 +202,7 @@ Item {
                 visible: input.text.length === 0
                 color: card.shell.palette.off
                 font: input.font
-                text: card.placeholder
+                text: card.prompting ? "Type a name to add…" : card.placeholder
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
             }

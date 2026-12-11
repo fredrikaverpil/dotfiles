@@ -122,8 +122,9 @@ flowchart LR
 - **Property chips:** Each chip shows its current value, or its label in `off`
   when unset. Clicking a chip or pressing `Enter`/`Space` while focused opens
   its anchored submenu (matching the palette submenu of the same name). Drafts
-  show **Tag**, **Projects**, **Model**, and **Effort** under the notes field;
-  typing in **Projects ›** lets you add a new project.
+  show **Tag**, **Projects**, **Model**, and **Effort** under the notes field.
+  To add a new project, type its ID in **Projects ›** (or pick
+  **Add a project…** first, which focuses the filter field) and press `Enter`.
 - **Filtering and tagging:** **Filter** below the search box (or **Filter ›**
   in the palette) filters by tag (with counts from `settings.json`) or by
   project. Active filters appear as dismissible chips beside the button.

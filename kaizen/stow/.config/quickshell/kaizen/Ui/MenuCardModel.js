@@ -70,15 +70,12 @@ function scoped(scopes) {
 // A static tree's rows matching query, by text or keys: direct rows first,
 // then deeper ones in the tree's order, with their path as the detail. trail
 // holds the keys of the submenus between the level and the row. A row with
-// adds stands for what was typed, at its own level only: a disabled hint
-// without a query, else Add "query" with the query as its arg, unless a row
-// beside it is named that.
+// adds stands for what was typed, at its own level only: as is without a
+// query (MenuCard prompts for one when it runs), else Add "query" with the
+// query as its arg, unless a row beside it is named that.
 function search(rows, query) {
   const typed = String(query || "").trim();
-  if (!typed)
-    return rows.map((row) =>
-      row.adds ? Object.assign({}, row, { enabled: false }) : row,
-    );
+  if (!typed) return rows;
   const found = [];
   const visit = (rows, names, keys) => {
     for (const row of rows) {

@@ -484,15 +484,11 @@ TestCase {
                         trail: []
                     })]
             },
-            // BUG: without a query the adds row should stay usable, so picking
-            // it prompts for a name; disabled, it ignores clicks and keys.
             {
-                tag: "adds: a hint without a query",
+                tag: "adds: as is without a query",
                 rows: [opus, add],
                 query: " ",
-                want: [opus, Object.assign({}, add, {
-                        enabled: false
-                    })]
+                want: [opus, add]
             },
             {
                 tag: "adds: what was typed, after matches",
