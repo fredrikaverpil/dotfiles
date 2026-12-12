@@ -42,7 +42,8 @@ type Result struct {
 // to the system prompt. Only `gcloud logging read`, `gcloud logging buckets list`, describing and listing Monitoring
 // alerts, describing alert policies, describing Cloud Run services, revisions and jobs, listing and describing Cloud
 // SQL and Spanner instances and their operations, listing Spanner databases, Service Health events and artifacts,
-// `bq ls`, `bq show`, Read, Grep, and Write and Edit of dir's report.md are allowed; any other tool call is denied.
+// `bq ls`, `bq show`, viewing and listing GitHub issues and pull requests, pull request diffs, `gh search`, Read, Grep,
+// and Write and Edit of dir's report.md are allowed; any other tool call is denied.
 // Read and Grep reach only dir, the turn's own saved tool output, sourceDirs and goModCache. With sourceDirs, read-only
 // git in the repositories directly under them, `investigate checkout` of one into dir, and LSP are allowed too. With
 // anyProject, listing and describing projects are allowed too. plugins are more plugin directories, whose MCP servers
@@ -96,6 +97,10 @@ func Command(
 		"Bash(gcloud beta service-health artifacts list *)", "Bash(gcloud beta service-health artifacts describe *)",
 		// Metadata and jobs only: bq query and head read rows.
 		"Bash(bq ls *)", "Bash(bq show *)",
+		// Not gh api, which can write.
+		"Bash(gh issue view *)", "Bash(gh issue list *)",
+		"Bash(gh pr view *)", "Bash(gh pr list *)", "Bash(gh pr diff *)",
+		"Bash(gh search *)",
 		"Read", "Grep",
 		// Covers Write too; relative to dir.
 		"Edit(./report.md)",
@@ -105,7 +110,8 @@ func Command(
 	}
 	allowed = append(allowed, mcpTools...)
 	// bq writes its API log to the file --apilog names.
-	denied := []string{"Bash(bq * --apilog*)"}
+	// gh opens a browser for --web.
+	denied := []string{"Bash(bq * --apilog*)", "Bash(gh * --web*)", "Bash(gh * -w*)"}
 	if len(sourceDirs) > 0 {
 		for _, sourceDir := range sourceDirs {
 			args = append(args, "--add-dir", sourceDir)

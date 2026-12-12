@@ -172,6 +172,7 @@ func TestCommand(t *testing.T) {
 	}
 	tail := []string{"--permission-mode", "dontAsk", "--max-budget-usd", "5"}
 	base := slices.Concat(head, []string{"--restricted", "--strict-mcp-config"}, tail)
+	denied := []string{"--disallowedTools", "Bash(bq * --apilog*)", "Bash(gh * --web*)", "Bash(gh * -w*)"}
 	allowed := []string{
 		"--allowedTools", "Bash(gcloud logging read *)", "Bash(gcloud logging buckets list *)",
 		"Bash(gcloud alpha monitoring alerts describe *)", "Bash(gcloud alpha monitoring alerts list *)",
@@ -184,7 +185,11 @@ func TestCommand(t *testing.T) {
 		"Bash(gcloud spanner operations list *)", "Bash(gcloud spanner operations describe *)",
 		"Bash(gcloud beta service-health events list *)", "Bash(gcloud beta service-health events describe *)",
 		"Bash(gcloud beta service-health artifacts list *)", "Bash(gcloud beta service-health artifacts describe *)",
-		"Bash(bq ls *)", "Bash(bq show *)", "Read", "Grep", "Edit(./report.md)",
+		"Bash(bq ls *)", "Bash(bq show *)",
+		"Bash(gh issue view *)", "Bash(gh issue list *)",
+		"Bash(gh pr view *)", "Bash(gh pr list *)", "Bash(gh pr diff *)",
+		"Bash(gh search *)",
+		"Read", "Grep", "Edit(./report.md)",
 	}
 	for _, tt := range []struct {
 		name         string
@@ -198,7 +203,7 @@ func TestCommand(t *testing.T) {
 		{
 			name: "logs only",
 			want: slices.Concat(
-				base, []string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed, []string{"--disallowedTools", "Bash(bq * --apilog*)"},
+				base, []string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed, denied,
 			),
 		},
 		{
@@ -207,7 +212,7 @@ func TestCommand(t *testing.T) {
 			want: slices.Concat(
 				base, []string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed,
 				[]string{"Bash(gcloud projects list *)", "Bash(gcloud projects describe *)"},
-				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
+				denied,
 			),
 		},
 		{
@@ -217,7 +222,7 @@ func TestCommand(t *testing.T) {
 			want: slices.Concat(
 				head, []string{"--plugin-dir", "/cache/a", "--plugin-dir", "/cache/b", "--restricted"}, tail,
 				[]string{"--tools", "Bash,Read,Grep,Write,Edit"}, allowed, []string{"mcp__plugin_a_a__show"},
-				[]string{"--disallowedTools", "Bash(bq * --apilog*)"},
+				denied,
 			),
 		},
 		{
@@ -233,8 +238,9 @@ func TestCommand(t *testing.T) {
 					"Bash(git -C " + repo + " log *)", "Bash(git -C " + repo + " show *)", "Bash(git -C " + repo + " diff *)",
 					"Bash(git -C " + repo + " merge-base *)", "Bash(git -C " + repo + " rev-parse *)",
 					"Bash(git -C " + repo + " cat-file *)", "LSP", "Bash(investigate checkout *)",
-					"--disallowedTools", "Bash(bq * --apilog*)", "Bash(git * --output*)",
 				},
+				denied,
+				[]string{"Bash(git * --output*)"},
 			),
 		},
 	} {

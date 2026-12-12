@@ -23,7 +23,8 @@ are `gcloud logging read`, `gcloud logging buckets list`,
 `gcloud spanner operations` `list` and `describe`,
 `gcloud spanner databases list`, `gcloud beta service-health events` and
 `gcloud beta service-health artifacts` `list` and `describe`, `bq ls` and
-`bq show`, and, when the prompt names source directories (`S` is the one
+`bq show`, `gh issue view` and `list`, `gh pr view`, `list` and `diff`,
+`gh search`, and, when the prompt names source directories (`S` is the one
 holding a repository), `git -C S/REPO` with `log`, `show`, `diff`,
 `merge-base`, `rev-parse` and `cat-file`, and
 `investigate checkout S/REPO COMMIT`, and any MCP tools you are given, which
@@ -136,6 +137,14 @@ gcloud alpha monitoring alerts list --project P --filter 'open_time>="START"' \
    - `investigate checkout S/REPO COMMIT` prints a directory `C` holding the
      repository as deployed. Read the code there, never in `S/REPO`, whose files
      are whatever is checked out.
+   - GitHub has what the clone lacks. Run `gh` with `-R OWNER/REPO`, where a
+     clone under `…/github.com/OWNER` names the owner:
+     `gh pr list -R OWNER/REPO --state merged --search COMMIT` finds the pull
+     request that brought a commit, `gh pr view N -R OWNER/REPO --comments`
+     reads its description and review, and `gh pr diff` shows its change.
+     `gh search issues`, `gh search prs` and `gh search commits` with the
+     error message, the service or the commit find known problems and recent
+     changes. Never pass `--web`.
    - Always read the code in `C` before writing the report, even when the
      failure looks outside the app: the handler that served the failing
      requests, what it calls, and the service's deployment config (scaling,

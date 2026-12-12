@@ -99,6 +99,7 @@ flowchart LR
   window -->|investigate combine, branch| daemon
   daemon -->|claude -p, instructions| claude["Claude Code"]
   claude -->|read-only gcloud, bq| gcp[(GCP logs, alerts,<br>services, incidents)]
+  claude -->|read-only gh| github[(GitHub issues,<br>PRs, commits)]
   claude -->|stream-json| daemon
   daemon -->|investigation.json, index.json| window
   daemon -->|notify-send, Open| window
@@ -261,6 +262,10 @@ notify-send -a Slack "[workspace] in #alerts-dev" \
     continues)
   - BigQuery: `bq ls`, `bq show` (metadata and jobs only—`bq query`,
     `bq head`, and `--apilog` are denied)
+  - GitHub: `gh issue view|list`, `gh pr view|list|diff`, and `gh search`
+    (issues, PRs, commits, code and repositories), as the `gh` login of the
+    user running the daemon; `--web` and `-w` are denied, and so is `gh api`,
+    which can write
   - Projects, with **Any project** only: `gcloud projects list|describe`
   - Tools: `Read`, `Grep`, and `Edit(./report.md)`, which covers `Write` too:
     the run's only writable file is its report
