@@ -149,15 +149,51 @@ TestCase {
                 text: "first"
             },
             {
+                kind: "report",
+                text: "# Old"
+            },
+            {
                 kind: "user",
                 text: "why"
             },
             {
                 kind: "assistant",
                 text: "last"
+            },
+            {
+                kind: "report",
+                text: "# New"
             }
         ]
     })
+
+    function test_report_data() {
+        return [
+            {
+                tag: "latest report",
+                item: done,
+                want: "# New"
+            },
+            {
+                tag: "no report",
+                item: item({
+                    messages: [
+                        {
+                            kind: "assistant",
+                            text: "# Answer"
+                        }
+                    ]
+                }),
+                want: ""
+            }
+        ];
+    }
+
+    function test_report(data) {
+        const got = Actions.report(data.item);
+
+        compare(got, data.want);
+    }
 
     function test_itemRows_data() {
         const terminal = row({
@@ -202,6 +238,10 @@ TestCase {
                     claudeConfigDir: "/c",
                     messages: [
                         {
+                            kind: "report",
+                            text: "# Earlier"
+                        },
+                        {
                             kind: "assistant",
                             text: "so far"
                         }
@@ -214,7 +254,13 @@ TestCase {
                         text: "Stop",
                         glyph: Format.icons.stop,
                         action: "stop"
-                    }), terminal, tagMenu("prod")]
+                    }), terminal, row({
+                        key: "copyReport",
+                        text: "Copy report",
+                        glyph: Format.icons.copy,
+                        action: "copy",
+                        arg: "# Earlier"
+                    }), tagMenu("prod")]
             },
             {
                 tag: "done with a selection",
@@ -227,11 +273,11 @@ TestCase {
                         glyph: Format.icons.reply,
                         action: "followUp"
                     }), terminal, row({
-                        key: "copy",
-                        text: "Copy answer",
+                        key: "copyReport",
+                        text: "Copy report",
                         glyph: Format.icons.copy,
                         action: "copy",
-                        arg: "last"
+                        arg: "# New"
                     }), row({
                         key: "copySelection",
                         text: "Copy selection",
@@ -241,7 +287,7 @@ TestCase {
                     }), tagMenu("prod")]
             },
             {
-                tag: "failed without answer or tags",
+                tag: "failed without report or tags",
                 item: item({
                     status: "failed"
                 }),
@@ -752,26 +798,49 @@ TestCase {
         const combined = Object.assign({}, done, {
             combined: ["b", "gone"]
         });
+        const del = row({
+            key: "delete",
+            text: "Delete",
+            glyph: Format.icons.trash,
+            action: "delete"
+        });
+        const showReport = row({
+            key: "view",
+            text: "Show report",
+            glyph: Format.icons.report,
+            action: "view",
+            arg: "report"
+        });
         return [
             {
                 tag: "done",
                 item: done,
-                want: about(["a"], Actions.itemRows(done, tags, "fir").concat([row({
-                        key: "delete",
-                        text: "Delete",
-                        glyph: Format.icons.trash,
-                        action: "delete"
-                    })]))
+                view: "conversation",
+                want: about(["a"], Actions.itemRows(done, tags, "fir").concat([showReport, del]))
             },
             {
-                tag: "running",
+                tag: "done showing its report",
+                item: done,
+                view: "report",
+                want: about(["a"], Actions.itemRows(done, tags, "fir").concat([row({
+                        key: "view",
+                        text: "Show conversation",
+                        glyph: Format.icons.reply,
+                        action: "view",
+                        arg: "conversation"
+                    }), del]))
+            },
+            {
+                tag: "running without a report",
                 item: running,
+                view: "conversation",
                 want: about(["a"], Actions.itemRows(running, tags, "fir"))
             },
             {
                 tag: "combined",
                 item: combined,
-                want: about(["a"], Actions.itemRows(combined, tags, "fir").concat([sourcesMenu, row({
+                view: "conversation",
+                want: about(["a"], Actions.itemRows(combined, tags, "fir").concat([showReport, sourcesMenu, row({
                         key: "delete",
                         text: "Delete",
                         glyph: Format.icons.trash,
@@ -785,7 +854,7 @@ TestCase {
         const got = Actions.conversationRows(actionState({
             tags: tags,
             all: [source]
-        }), data.item, "fir");
+        }), data.item, "fir", data.view);
 
         compare(got, data.want);
     }
@@ -805,6 +874,10 @@ TestCase {
                 {
                     kind: "assistant",
                     text: "because"
+                },
+                {
+                    kind: "report",
+                    text: "# Why"
                 }
             ]
         });
@@ -863,6 +936,20 @@ TestCase {
                 index: 1,
                 selection: "",
                 want: about(["a"], [copy("ls\npwd")])
+            },
+            {
+                tag: "report",
+                item: conversation,
+                index: 3,
+                selection: "",
+                want: about(["a"], [copy("# Why"), row({
+                        key: "view",
+                        text: "Show report",
+                        glyph: Format.icons.report,
+                        keys: ["Enter"],
+                        action: "view",
+                        arg: "report"
+                    })])
             },
             {
                 tag: "answer with a selection",

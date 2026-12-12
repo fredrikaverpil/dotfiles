@@ -65,10 +65,10 @@ function sourcesMenu(state, ids) {
   }))
 }
 
-// The last answer is the conclusion; a failed or empty run has none.
-function answer(item) {
-  var answers = item.messages.filter(function(message) { return message.kind === "assistant" })
-  return answers.length ? answers[answers.length - 1].text : ""
+// The latest report message is the report; "" until a turn writes one.
+function report(item) {
+  var reports = item.messages.filter(function(message) { return message.kind === "report" })
+  return reports.length ? reports[reports.length - 1].text : ""
 }
 
 // An investigation's actions by status; selection is the conversation's selected text.
@@ -87,8 +87,8 @@ function itemRows(item, tags, selection) {
   }
   if (item.sessionId && item.claudeConfigDir)
     rows.push(row({ key: "terminal", text: "Terminal", glyph: Format.icons.terminal, action: "terminal" }))
-  if (!running && answer(item))
-    rows.push(row({ key: "copy", text: "Copy answer", glyph: Format.icons.copy, action: "copy", arg: answer(item) }))
+  if (report(item))
+    rows.push(row({ key: "copyReport", text: "Copy report", glyph: Format.icons.copy, action: "copy", arg: report(item) }))
   if (selection)
     rows.push(row({ key: "copySelection", text: "Copy selection", glyph: Format.icons.copy, action: "copy", arg: selection }))
   if (tags.length)
@@ -194,9 +194,13 @@ function draftRows(state, draft) {
   return about([draft.id], rows)
 }
 
-// The shown investigation's conversation.
-function conversationRows(state, item, selection) {
+// The shown investigation's conversation; view is the one it shows, conversation or report.
+function conversationRows(state, item, selection, view) {
   var rows = itemRows(item, state.tags, selection)
+  if (view === "report")
+    rows.push(row({ key: "view", text: "Show conversation", glyph: Format.icons.reply, action: "view", arg: "conversation" }))
+  else if (report(item))
+    rows.push(row({ key: "view", text: "Show report", glyph: Format.icons.report, action: "view", arg: "report" }))
   if (item.combined)
     rows.push(sourcesMenu(state, item.combined))
   if (deletable(item))
@@ -211,7 +215,7 @@ function messageText(message) {
 
 // The index'th message of the shown conversation. Ctrl+C copies the selection,
 // else the message. Only your own messages branch, and only once a run has a
-// session to replay.
+// session to replay. A report message shows the report.
 function messageRows(item, index, selection) {
   var message = item.messages[index]
   var rows = [selection
@@ -221,6 +225,8 @@ function messageRows(item, index, selection) {
     rows.push(row({ key: "edit", text: "Edit", glyph: Format.icons.draft, keys: ["Enter"], action: "edit", arg: String(index) }))
     rows.push(row({ key: "branch", text: "Branch", glyph: Format.icons.play, action: "branch", arg: String(index) }))
   }
+  if (message.kind === "report")
+    rows.push(row({ key: "view", text: "Show report", glyph: Format.icons.report, keys: ["Enter"], action: "view", arg: "report" }))
   return about([item.id], rows)
 }
 

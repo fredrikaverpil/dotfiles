@@ -246,6 +246,8 @@ Column {
             terminal(item);
         else if (action === "copy")
             copy(arg);
+        else if (action === "view" && detail)
+            detail.view = arg;
         else if (action === "edit" && detail)
             detail.edit(Number(arg));
         else if (action === "branch" && item)
@@ -1637,14 +1639,16 @@ Column {
         }
     }
 
-    // A started investigation: its conversation, up to the answer or while it runs.
+    // A started investigation: its conversation, up to the answer or while it runs, or its report.
     component Detail: Column {
         id: detail
 
         required property var item
         readonly property bool running: item.status === "running"
-        // The last answer is the conclusion; a failed or empty run has none.
-        readonly property int answerIndex: item.messages.map(message => message.kind).lastIndexOf("assistant")
+        readonly property string report: Actions.report(item)
+        // conversation or report; the report shows once there is one.
+        property string view: "conversation"
+        readonly property bool showsReport: view === "report" && report !== ""
         // A follow-up resumes the session; a draft that never ran has none.
         readonly property bool canFollowUp: !running && item.sessionId !== ""
 
@@ -1689,7 +1693,7 @@ Column {
         function menuScope() {
             return {
                 title: "Conversation",
-                rows: Actions.conversationRows(root.actionState, item, root.selection ? root.selection.selectedText : "")
+                rows: Actions.conversationRows(root.actionState, item, root.selection ? root.selection.selectedText : "", showsReport ? "report" : "conversation")
             };
         }
 
@@ -1775,10 +1779,10 @@ Column {
                 onClicked: root.terminal(detail.item)
             }
             Btn {
-                visible: !detail.running && detail.answerIndex >= 0
+                visible: detail.report !== ""
                 icon: Format.icons.copy
-                label: "Copy"
-                onClicked: root.copy(detail.item.messages[detail.answerIndex].text)
+                label: "Copy report"
+                onClicked: root.copy(detail.report)
             }
             Btn {
                 visible: !detail.running
@@ -1855,14 +1859,63 @@ Column {
             }
         }
 
+        Ui.SegmentedControl {
+            shell: root.shell
+            width: implicitWidth
+            options: [
+                {
+                    value: "conversation",
+                    label: Format.icons.reply + " Conversation"
+                },
+                {
+                    value: "report",
+                    label: Format.icons.report + " Report"
+                }
+            ]
+            current: detail.showsReport ? "report" : "conversation"
+            available: value => value === "conversation" || detail.report !== ""
+            onPicked: value => detail.view = value
+        }
+
         Rectangle {
             width: parent.width
             height: 1
             color: root.shell.palette.dim
         }
 
+        // The report as the latest turn left it.
+        Flickable {
+            visible: detail.showsReport
+            width: parent.width
+            height: parent.height - y - followUp.height - parent.spacing
+            contentWidth: width
+            contentHeight: reportText.implicitHeight + 2 * reportText.y
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: ScrollBar {
+                id: reportScroll
+                visible: size < 1.0
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    radius: width / 2
+                    color: root.shell.palette.fg
+                    opacity: reportScroll.pressed ? 0.9 : 0.4
+                }
+            }
+
+            Blocks {
+                id: reportText
+                x: 4
+                y: 4
+                width: parent.width - 2 * x - (reportScroll.visible ? reportScroll.width + 4 : 0)
+                text: detail.report
+            }
+        }
+
         Flickable {
             id: scroller
+            visible: !detail.showsReport
             width: parent.width
             height: parent.height - y - followUp.height - parent.spacing
             contentWidth: width
@@ -1990,7 +2043,9 @@ Column {
                                 detail.focusMessage(index - 1);
                             else if (fold && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
                                 loader.item.expanded = !loader.item.expanded; // qmllint disable missing-property
-                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && modelData.kind === "report")
+                                detail.view = "report";
+                            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                 message.edit();
                             else if (event.matches(StandardKey.Copy))
                                 root.copy(root.selection ? root.selection.selectedText : Actions.messageText(modelData));
@@ -2014,7 +2069,7 @@ Column {
                         Loader {
                             id: loader
                             width: parent.width
-                            sourceComponent: message.modelData.kind === "user" ? userMessage : message.modelData.kind === "tools" ? toolMessage : assistantMessage
+                            sourceComponent: message.modelData.kind === "user" ? userMessage : message.modelData.kind === "tools" ? toolMessage : message.modelData.kind === "report" ? reportMessage : assistantMessage
 
                             // What you sent, on the right.
                             Component {
@@ -2122,6 +2177,25 @@ Column {
                                         activeFocusOnTab: false
                                         text: Format.icons.copy
                                         onClicked: root.copy(message.modelData.text)
+                                    }
+                                }
+                            }
+
+                            // Where a turn changed the report; a click shows it.
+                            Component {
+                                id: reportMessage
+
+                                Text {
+                                    color: reportMouse.containsMouse ? root.shell.palette.fg : root.shell.palette.off
+                                    font.family: Ui.Fonts.mono
+                                    font.pixelSize: 12
+                                    text: Format.icons.report + "  Report updated  ›"
+
+                                    MouseArea {
+                                        id: reportMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        onClicked: detail.view = "report"
                                     }
                                 }
                             }
