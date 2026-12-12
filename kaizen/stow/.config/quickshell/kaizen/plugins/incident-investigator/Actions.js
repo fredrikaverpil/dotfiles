@@ -88,7 +88,8 @@ function itemRows(item, tags, selection) {
   if (item.sessionId && item.claudeConfigDir)
     rows.push(row({ key: "terminal", text: "Terminal", glyph: Format.icons.terminal, action: "terminal" }))
   if (report(item))
-    rows.push(row({ key: "copyReport", text: "Copy report", glyph: Format.icons.copy, action: "copy", arg: report(item) }))
+    rows.push(row({ key: "copyReport", text: "Copy report", glyph: Format.icons.copy, action: "copy", arg: report(item) }),
+      row({ key: "copyReportHtml", text: "Copy report as rich text", glyph: Format.icons.copy, action: "copyHtml", arg: report(item) }))
   if (selection)
     rows.push(row({ key: "copySelection", text: "Copy selection", glyph: Format.icons.copy, action: "copy", arg: selection }))
   if (tags.length)

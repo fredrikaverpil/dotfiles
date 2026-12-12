@@ -260,6 +260,12 @@ TestCase {
                         glyph: Format.icons.copy,
                         action: "copy",
                         arg: "# Earlier"
+                    }), row({
+                        key: "copyReportHtml",
+                        text: "Copy report as rich text",
+                        glyph: Format.icons.copy,
+                        action: "copyHtml",
+                        arg: "# Earlier"
                     }), tagMenu("prod")]
             },
             {
@@ -277,6 +283,12 @@ TestCase {
                         text: "Copy report",
                         glyph: Format.icons.copy,
                         action: "copy",
+                        arg: "# New"
+                    }), row({
+                        key: "copyReportHtml",
+                        text: "Copy report as rich text",
+                        glyph: Format.icons.copy,
+                        action: "copyHtml",
                         arg: "# New"
                     }), row({
                         key: "copySelection",

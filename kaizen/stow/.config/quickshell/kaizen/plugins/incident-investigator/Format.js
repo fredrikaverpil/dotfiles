@@ -132,3 +132,106 @@ function literals(markdown, color) {
     return /^[ \t]*(>[ \t]*|([-*+]|\d{1,9}[.)])[ \t]+)+$/.test(line) ? "​" + html : html
   })
 }
+
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
+// A line's inline markdown as HTML: code spans, [text](url) links, bare URLs,
+// **bold** and *italic*. Code and links become placeholders first, so their
+// text stays literal.
+function inlineHtml(text) {
+  var held = []
+  function hold(html) {
+    held.push(html)
+    return "\u0000" + (held.length - 1) + "\u0000"
+  }
+  var pattern = /(`+)([\s\S]+?)\1(?!`)|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>]*[^\s<>.,;:!?)'"]/g
+  var html = escapeHtml(text.replace(pattern, function(match, ticks, code, label, url) {
+    if (ticks) return hold("<code>" + escapeHtml(code) + "</code>")
+    var href = escapeHtml(url || match).replace(/"/g, "&quot;")
+    return hold('<a href="' + href + '">' + escapeHtml(label || match) + "</a>")
+  }))
+  html = html.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, "<strong>$1</strong>")
+  html = html.replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, "$1<em>$2</em>")
+  return html.replace(/\u0000(\d+)\u0000/g, function(match, index) { return held[Number(index)] })
+}
+
+// A pipe table row's cells.
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function(cell) { return cell.trim() })
+}
+
+// Markdown as an HTML fragment, for pasting as rich text: headings, paragraphs,
+// lists nested by indent, fenced code, pipe tables and inline markdown.
+// ponytail: the report's subset, not CommonMark; no quotes, rules or lazy
+// continuations of a list after a blank line.
+function html(markdown) {
+  var out = []
+  var text = []
+  // Open lists, innermost last.
+  var lists = []
+  // Whether a blank line came since the last text.
+  var blank = false
+  var lines = markdown.split("\n")
+  function flush() {
+    if (text.length) out.push(lists.length ? inlineHtml(text.join(" ")) : "<p>" + inlineHtml(text.join(" ")) + "</p>")
+    text = []
+  }
+  function close(indent) {
+    while (lists.length && lists[lists.length - 1].indent > indent)
+      out.push("</li></" + lists.pop().tag + ">")
+  }
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i]
+    var fence = /^[ \t]*(```|~~~)/.exec(line)
+    var heading = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line)
+    var item = /^([ \t]*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/.exec(line)
+    var table = /^[ \t]*\|/.test(line) && i + 1 < lines.length && /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/.test(lines[i + 1])
+    if (fence || heading || table || (!item && !line.trim()) || (!item && blank && !/^[ \t]/.test(line))) {
+      flush()
+      if (line.trim() || !lists.length)
+        close(-1)
+    }
+    if (fence) {
+      var code = []
+      for (i++; i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0; i++)
+        code.push(lines[i])
+      out.push("<pre><code>" + escapeHtml(code.join("\n")) + "</code></pre>")
+    } else if (heading) {
+      var level = heading[1].length
+      out.push("<h" + level + ">" + inlineHtml(heading[2]) + "</h" + level + ">")
+    } else if (table) {
+      var row = function(line, tag) {
+        return "<tr>" + cells(line).map(function(cell) { return "<" + tag + ">" + inlineHtml(cell) + "</" + tag + ">" }).join("") + "</tr>"
+      }
+      var rows = ["<table>", "<thead>" + row(line, "th") + "</thead>", "<tbody>"]
+      for (i += 2; i < lines.length && /^[ \t]*\|/.test(lines[i]); i++)
+        rows.push(row(lines[i], "td"))
+      i--
+      out.push(rows.concat(["</tbody>", "</table>"]).join("\n"))
+    } else if (item) {
+      flush()
+      var indent = item[1].replace(/\t/g, "    ").length
+      var tag = /\d/.test(item[2]) ? "ol" : "ul"
+      close(indent)
+      var top = lists[lists.length - 1]
+      if (top && top.indent === indent && top.tag !== tag)
+        out.push("</li></" + lists.pop().tag + ">")
+      top = lists[lists.length - 1]
+      if (top && top.indent === indent) {
+        out.push("</li><li>")
+      } else {
+        lists.push({ indent: indent, tag: tag })
+        out.push("<" + tag + "><li>")
+      }
+      text.push(item[3])
+    } else if (line.trim()) {
+      text.push(line.trim())
+    }
+    blank = !line.trim()
+  }
+  flush()
+  close(-1)
+  return out.join("\n")
+}

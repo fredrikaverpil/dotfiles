@@ -261,4 +261,75 @@ TestCase {
 
         compare(got, data.want);
     }
+
+    function test_html_data() {
+        return [
+            {
+                tag: "report",
+                markdown: "# Auth fails\n\nLogins **failed** for `svc`.\n\n## Evidence\n\n- [first error](https://x.dev/?a=1&b=2) at 10:00\n- retry *passed*\n",
+                want: "<h1>Auth fails</h1>\n<p>Logins <strong>failed</strong> for <code>svc</code>.</p>\n<h2>Evidence</h2>\n" + '<ul><li>\n<a href="https://x.dev/?a=1&amp;b=2">first error</a> at 10:00\n</li><li>\nretry <em>passed</em>\n</li></ul>'
+            },
+            {
+                tag: "paragraph lines join",
+                markdown: "one\ntwo\n\nthree",
+                want: "<p>one two</p>\n<p>three</p>"
+            },
+            {
+                tag: "nested and ordered lists",
+                markdown: "1. a\n   - b\n   - c\n2. d\n\nafter",
+                want: "<ol><li>\na\n<ul><li>\nb\n</li><li>\nc\n</li></ul>\n</li><li>\nd\n</li></ol>\n<p>after</p>"
+            },
+            {
+                tag: "list item continues",
+                markdown: "- a\n  more",
+                want: "<ul><li>\na more\n</li></ul>"
+            },
+            {
+                tag: "list kind changes",
+                markdown: "- a\n1. b",
+                want: "<ul><li>\na\n</li></ul>\n<ol><li>\nb\n</li></ol>"
+            },
+            {
+                tag: "fence keeps markdown and escapes html",
+                markdown: "```text\n**x** <b> & `y`\n\n- z\n```\nafter",
+                want: "<pre><code>**x** &lt;b&gt; &amp; `y`\n\n- z</code></pre>\n<p>after</p>"
+            },
+            {
+                tag: "unclosed fence runs to the end",
+                markdown: "~~~\nx",
+                want: "<pre><code>x</code></pre>"
+            },
+            {
+                tag: "table",
+                markdown: "| Time | What |\n|---|:---:|\n| 10:00 | `err` |\n| 10:05 | ok |\n\nafter",
+                want: "<table>\n<thead><tr><th>Time</th><th>What</th></tr></thead>\n<tbody>\n<tr><td>10:00</td><td><code>err</code></td></tr>\n<tr><td>10:05</td><td>ok</td></tr>\n</tbody>\n</table>\n<p>after</p>"
+            },
+            {
+                tag: "inline code and links stay literal",
+                markdown: "`**a** <i>` and [x_*y*](https://x.dev/a_b) and https://y.dev/c?d=1&e=2.",
+                want: '<p><code>**a** &lt;i&gt;</code> and <a href="https://x.dev/a_b">x_*y*</a> and <a href="https://y.dev/c?d=1&amp;e=2">https://y.dev/c?d=1&amp;e=2</a>.</p>'
+            },
+            {
+                tag: "emphasis needs no inner space",
+                markdown: "a * b * c and 2*3*4 and snake_case_name",
+                want: "<p>a * b * c and 2*3*4 and snake_case_name</p>"
+            },
+            {
+                tag: "heading closes a list",
+                markdown: "- a\n## B",
+                want: "<ul><li>\na\n</li></ul>\n<h2>B</h2>"
+            },
+            {
+                tag: "empty",
+                markdown: "",
+                want: ""
+            }
+        ];
+    }
+
+    function test_html(data) {
+        const got = Format.html(data.markdown);
+
+        compare(got, data.want);
+    }
 }

@@ -246,6 +246,8 @@ Column {
             terminal(item);
         else if (action === "copy")
             copy(arg);
+        else if (action === "copyHtml")
+            copyHtml(arg);
         else if (action === "view" && detail)
             detail.view = arg;
         else if (action === "edit" && detail)
@@ -361,6 +363,12 @@ Column {
 
     function copy(text) {
         Quickshell.execDetached(["wl-copy", "--", text]);
+    }
+
+    // Markdown as rich text, for editors that do not render pasted markdown,
+    // such as incident.io's. The charset keeps non-ASCII text intact.
+    function copyHtml(markdown) {
+        Quickshell.execDetached(["wl-copy", "--type", "text/html", "--", '<meta charset="utf-8">' + Format.html(markdown)]);
     }
 
     // Moves the selection by delta through the list and focuses its row; with rows picked, only the focus
@@ -1783,6 +1791,12 @@ Column {
                 icon: Format.icons.copy
                 label: "Copy report"
                 onClicked: root.copy(detail.report)
+            }
+            Btn {
+                visible: detail.report !== ""
+                icon: Format.icons.copy
+                label: "Copy rich text"
+                onClicked: root.copyHtml(detail.report)
             }
             Btn {
                 visible: !detail.running
