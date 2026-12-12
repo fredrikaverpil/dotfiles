@@ -79,3 +79,5 @@ wheels/
 /TODO.md
 /PLAN.md
 /.claude/worktrees/
+
+**/.claude/settings.local.json
