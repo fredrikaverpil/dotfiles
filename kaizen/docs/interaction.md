@@ -214,4 +214,9 @@ draft notes or follow-up input; `Esc` returns focus to the row.
 - A row's context menu contains **Open**, **Run** / **Re-run**, **Tag ›**,
   **Combine** (when multiple rows are selected), and **Delete**. A message's
   context menu contains **Copy** (or **Copy selection** when text is selected),
-  **Edit** (on your own messages), and **Branch**.
+  **Edit** (on your own messages), and **Branch**; a **Report updated**
+  line's menu also contains **Show report** (`Enter`).
+- **Conversation | Report** above the conversation switches to the report
+  (the palette's **Show report** / **Show conversation**); **Report** is dimmed
+  until a run has written one. **Copy report** copies its markdown and **Copy
+  rich text** copies it as HTML, in the header and the palette.

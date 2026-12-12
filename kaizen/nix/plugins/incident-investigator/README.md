@@ -181,6 +181,19 @@ flowchart LR
   the original (or use **Branch** from the palette to replay unchanged).
   Branched sessions receive prior messages as plain text without tool calls.
   Every Claude message has a copy button.
+- **Report:** Each run keeps its report in `<id>/report.md`. The daemon seeds
+  the file with the report's headings. The first run fills it in and replies
+  in the chat with a short summary. A follow-up edits it when its conclusions
+  change, or when you ask. After every turn that changed it, the daemon stores
+  the file as a `report` message: the conversation shows **Report updated**
+  there, and the newest one is the current report. A branch starts from the
+  report as it stood at the branch point. **Conversation | Report** above the
+  conversation switches to the report (also **Show report** in the palette, or
+  `Enter` on a **Report updated** line). **Copy report** copies the markdown
+  for `.md` files; **Copy rich text** copies it as HTML (`text/html`), for
+  editors such as incident.io's that do not render pasted markdown. An
+  investigation from before reports existed takes its first answer that starts
+  with a `#` heading as its report.
 - **Conversation navigation:** The conversation pane is a single Tab stop
   landing on the last focused message (or the newest); clicking also focuses a
   message. `j`/`k` (or `↑`/`↓`) move between messages, `Enter`/`Space` toggles
@@ -214,7 +227,7 @@ flowchart LR
    `instructionFiles`) appended to the system prompt.
 6. As Claude streams `stream-json` output, the daemon updates
    `<id>/investigation.json` and `index.json` while the window updates live.
-   The report's `#` heading becomes the investigation's title.
+   The `#` heading of `report.md` becomes the investigation's title.
 7. When a turn finishes, the daemon sends a `notify-send` toast whose **Open**
    button calls `reveal`. Follow-ups run via `investigate followup`.
 
@@ -228,8 +241,9 @@ notify-send -a Slack "[workspace] in #alerts-dev" \
 
 ## Read-only runs
 
-- **Sandbox flags:** Runs use `claude -p --restricted --tools "Bash,Read,Grep"`
-  (adding `LSP` when `sourceDirs` is configured) with
+- **Sandbox flags:** Runs use
+  `claude -p --restricted --tools "Bash,Read,Grep,Write,Edit"` (adding `LSP`
+  when `sourceDirs` is configured) with
   `--permission-mode dontAsk` and `--max-budget-usd 5` per turn. `--restricted`
   ignores user settings files and limits `Read` and `Grep` to the run directory
   and its own saved tool output.
@@ -248,7 +262,8 @@ notify-send -a Slack "[workspace] in #alerts-dev" \
   - BigQuery: `bq ls`, `bq show` (metadata and jobs only—`bq query`,
     `bq head`, and `--apilog` are denied)
   - Projects, with **Any project** only: `gcloud projects list|describe`
-  - Tools: `Read`, `Grep`
+  - Tools: `Read`, `Grep`, and `Edit(./report.md)`, which covers `Write` too:
+    the run's only writable file is its report
 - **Log buckets:** Request searches skip `_Required`; runs query `_Required`
   only for system events and admin activity when a managed service fails.
 - **Profiles:** Every run uses `claudeConfigDir`. Each investigation records
@@ -296,9 +311,10 @@ holds: log in once from an interactive `claude` session under that profile.
 State lives in `~/.local/state/kaizen-shell/plugins/incident-investigator/`
 (the unit's `StateDirectory` / `$STATE_DIRECTORY`, accessed by the window via
 `Ui.Paths.state`): `projects.json`, `settings.json`, `index.json`,
-`<id>/investigation.json`, `<id>/transcript.jsonl`, and temporary checkouts in
-`<id>/src/`. Because transcripts store log entries and code read during runs,
-treat this directory with the same privacy as `sourceDirs`.
+`<id>/investigation.json`, `<id>/report.md`, `<id>/transcript.jsonl`, and
+temporary checkouts in `<id>/src/`. Because transcripts store log entries and
+code read during runs, treat this directory with the same privacy as
+`sourceDirs`.
 
 The window, `instructions.md`, and `claude-plugin/` live in
 [`plugins/incident-investigator/`](../../../stow/.config/quickshell/kaizen/plugins/incident-investigator/)
