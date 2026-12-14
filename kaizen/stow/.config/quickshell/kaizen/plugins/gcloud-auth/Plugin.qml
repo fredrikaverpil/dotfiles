@@ -70,6 +70,18 @@ Ui.Plugin {
             label: "Log in ADC",
             enabled: !plugin.adcLoggedIn && !adcLogin.running,
             action: () => plugin.logInAdc()
+        },
+        "plugins.gcloud-auth.logout": {
+            icon: "\u{F0343}",
+            label: "Log out",
+            enabled: plugin.auth !== null && plugin.auth.active !== "" && !logout.running,
+            action: () => plugin.logOut()
+        },
+        "plugins.gcloud-auth.logoutAdc": {
+            icon: "\u{F0343}",
+            label: "Log out ADC",
+            enabled: plugin.adcLoggedIn && !adcLogout.running,
+            action: () => plugin.logOutAdc()
         }
     })
 
@@ -114,6 +126,17 @@ Ui.Plugin {
         adcLogin.running = true;
     }
 
+    // Revokes the active account's credentials and removes them; no account
+    // is active afterwards.
+    function logOut() {
+        logout.command = ["timeout", "30", "gcloud", "auth", "revoke", "--quiet", plugin.auth.active];
+        logout.running = true;
+    }
+
+    function logOutAdc() {
+        adcLogout.running = true;
+    }
+
     function activate(account) {
         switcher.command = ["timeout", "30", "gcloud", "config", "set", "account", account];
         switcher.running = true;
@@ -141,6 +164,13 @@ Ui.Plugin {
         }
         function loginAdc(): void {
             plugin.logInAdc();
+        }
+        function logout(): void {
+            if (plugin.auth !== null && plugin.auth.active !== "")
+                plugin.logOut();
+        }
+        function logoutAdc(): void {
+            plugin.logOutAdc();
         }
         function status(): string {
             return plugin.status;
@@ -225,6 +255,18 @@ Ui.Plugin {
     Process {
         id: adcLogin
         command: ["timeout", "300", "gcloud", "auth", "application-default", "login"]
+        onExited: plugin.refresh()
+    }
+
+    Process {
+        id: logout
+        onExited: plugin.refresh()
+    }
+
+    // Revokes ADC and deletes the file login wrote.
+    Process {
+        id: adcLogout
+        command: ["timeout", "30", "gcloud", "auth", "application-default", "revoke", "--quiet"]
         onExited: plugin.refresh()
     }
 
