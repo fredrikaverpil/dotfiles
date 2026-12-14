@@ -149,3 +149,28 @@ Examples:
 Also make sure you read the documentation for the relevant version, and if not
 the latest version, see if there is reason to upgrade to a newer version due to
 deprecations, missing features etc.
+
+## Post-quantum cryptography
+
+Cryptography must be quantum-safe, per the NSA's advisory (2026-12-02) to
+transition to post-quantum cryptography immediately. Quantum computers break
+public-key algorithms; symmetric ciphers and hashes stay safe at adequate sizes.
+
+- When implementing, follow CNSA 2.0 (as of 2026-12): ML-KEM-1024 for key
+  exchange, ML-DSA-87 for signatures, LMS or XMSS for firmware and software
+  signing, AES-256, and SHA-384 or SHA-512. CNSA 2.0 and NIST's post-quantum
+  standards are authoritative: when choosing algorithms, check NIST's current
+  standards (https://csrc.nist.gov/projects/post-quantum-cryptography) and tell
+  me if they differ from this list. CNSA 2.0 sources (nsa.gov,
+  media.defense.gov) block automated fetches, so don't claim to have checked
+  them.
+- Where a library or protocol only offers smaller NIST post-quantum parameter
+  sets (e.g. `X25519MLKEM768` in TLS), use them and say so.
+- Use vetted libraries; never implement the algorithms yourself.
+- If the platform, protocol or library offers no quantum-safe option (e.g. JWT,
+  Web PKI certificates), say so and ask before falling back to a classical
+  algorithm.
+- When code, config or dependencies use quantum-vulnerable algorithms (RSA, DH,
+  DSA, ECDH, ECDSA, Ed25519, or X25519 without ML-KEM) or weak symmetric ones
+  (AES-128, SHA-1, MD5), point them out and say where. Don't change them unless
+  I ask.
