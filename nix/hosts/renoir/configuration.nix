@@ -5,6 +5,7 @@
     ../../../kaizen/nix
     ../../../kaizen/nix/plugins/calendar
     ./kaizen-plugins/hello-tray
+    ./syncthing.nix
     ../../shared/system/thinkpad.nix
   ];
 

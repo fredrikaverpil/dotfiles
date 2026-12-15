@@ -16,6 +16,7 @@ in
 {
   imports = [
     ./restic.nix
+    ./syncthing.nix
     ./wifi-watchdog.nix
   ];
 
