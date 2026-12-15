@@ -3,9 +3,10 @@
 // Usage: folder-sync [-config PATH] [NAME...] [-- RCLONE_ARGS...]
 //
 // Without a NAME it syncs every folder with auto set. A backup folder syncs to REMOTE/current; changed and deleted
-// files move to REMOTE/history/<UTC timestamp>. With $STATE_DIRECTORY set (as kaizen-sync.service sets it), each
-// folder's outcome goes to $STATE_DIRECTORY/<name>.json for the plugin, and runs of one folder wait on each other's
-// lock there; a run by hand writes no status. RCLONE_ARGS go to rclone (e.g. --dry-run).
+// files move to REMOTE/history/<UTC timestamp>. After a successful run, history older than historyDays is purged. With
+// $STATE_DIRECTORY set (as kaizen-sync.service sets it), each folder's outcome goes to $STATE_DIRECTORY/<name>.json for
+// the plugin, and runs of one folder wait on each other's lock there; a run by hand writes no status. RCLONE_ARGS go to
+// rclone (e.g. --dry-run); a run with them prunes nothing.
 package main
 
 import (
@@ -30,6 +31,9 @@ import (
 
 // errUsage marks a bad command line or config, which no retry fixes.
 var errUsage = errors.New("usage")
+
+// errDirNotFound marks rclone's exit status 3: the directory was not found.
+var errDirNotFound = errors.New("directory not found")
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -115,6 +119,8 @@ type folder struct {
 	Auto bool `json:"auto"`
 	// Exclude lists rclone filter patterns to leave out.
 	Exclude []string `json:"exclude"`
+	// HistoryDays is how many days of history to keep; 0 keeps all.
+	HistoryDays int `json:"historyDays"`
 }
 
 // validName fits a file name, a menu node id and a systemd instance name.
@@ -134,6 +140,8 @@ func (c config) validate() error {
 			return fmt.Errorf("folder %s: remote %q is not REMOTE:PATH", f.Name, f.Remote)
 		case f.Mode != "backup":
 			return fmt.Errorf("folder %s: mode %q is not backup", f.Name, f.Mode)
+		case f.HistoryDays < 0:
+			return fmt.Errorf("folder %s: historyDays %d is negative", f.Name, f.HistoryDays)
 		}
 		seen[f.Name] = true
 	}
@@ -205,7 +213,11 @@ func rclone(args []string, out io.Writer) error {
 	cmd := exec.Command("rclone", args...)
 	cmd.Stdout = out
 	cmd.Stderr = out
-	return cmd.Run()
+	err := cmd.Run()
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && exitErr.ExitCode() == 3 {
+		return fmt.Errorf("%w: %v", errDirNotFound, err)
+	}
+	return err
 }
 
 // sync runs one folder and records its outcome.
@@ -227,7 +239,11 @@ func (r folderRunner) sync(f folder, rcloneArgs []string) error {
 		return err
 	}
 	var log bytes.Buffer
-	runErr := r.rclone(backupArgs(f, r.home, now, rcloneArgs), io.MultiWriter(os.Stdout, &log))
+	out := io.MultiWriter(os.Stdout, &log)
+	runErr := r.rclone(backupArgs(f, r.home, now, rcloneArgs), out)
+	if runErr == nil && f.HistoryDays > 0 && len(rcloneArgs) == 0 {
+		runErr = r.prune(f, now, out)
+	}
 	current.Finished = r.now().UTC().Format(stampLayout)
 	if runErr != nil {
 		current.State = "failed"
@@ -253,6 +269,33 @@ func backupArgs(f folder, home string, now time.Time, extra []string) []string {
 		args = append(args, "--exclude", pattern)
 	}
 	return append(args, extra...)
+}
+
+// prune purges f's history folders older than f.HistoryDays at now.
+func (r folderRunner) prune(f folder, now time.Time, out io.Writer) error {
+	history := joinRemote(f.Remote, "history")
+	// The listing stays out of the log, which it would flood.
+	var listing bytes.Buffer
+	if err := r.rclone([]string{"lsf", "--dirs-only", history}, &listing); err != nil {
+		if errors.Is(err, errDirNotFound) {
+			return nil
+		}
+		out.Write(listing.Bytes())
+		return err
+	}
+	cutoff := now.AddDate(0, 0, -f.HistoryDays)
+	for line := range strings.Lines(listing.String()) {
+		name := strings.TrimSuffix(strings.TrimSpace(line), "/")
+		// Other lines are rclone's notices or folders it did not make.
+		at, err := time.Parse(historyLayout, name)
+		if err != nil || !at.Before(cutoff) {
+			continue
+		}
+		if err := r.rclone([]string{"purge", joinRemote(history, name), "-v"}, out); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func expandHome(path, home string) string {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,6 +47,11 @@ func TestValidate(t *testing.T) {
 			name:    "unknown mode",
 			folders: []folder{{Name: "work", Path: "~/work", Remote: "drive:", Mode: "mirror"}},
 			want:    `folder work: mode "mirror" is not backup`,
+		},
+		{
+			name:    "negative history days",
+			folders: []folder{{Name: "work", Path: "~/work", Remote: "drive:", Mode: "backup", HistoryDays: -1}},
+			want:    "folder work: historyDays -1 is negative",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -230,6 +236,86 @@ func TestSync(t *testing.T) {
 			}
 			assert.DeepEqual(t, during, wantDuring)
 			assert.DeepEqual(t, readJSON(t, filepath.Join(stateDir, "work.json")), tt.want)
+		})
+	}
+}
+
+func TestSyncPrunes(t *testing.T) {
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	backup := []string{
+		"sync", "/home/me/work", "drive:work/current",
+		"--backup-dir", "drive:work/history/2026-12-15T090000Z", "--stats-one-line", "-v",
+	}
+	list := []string{"lsf", "--dirs-only", "drive:work/history"}
+	listing := "NOTICE: a notice\n2026-11-14T085959Z/\n2026-11-15T090000Z/\n2026-12-01T000000Z/\nmine/\n"
+	errRclone := errors.New("exit status 1")
+	for _, tt := range []struct {
+		name        string
+		historyDays int
+		rcloneArgs  []string
+		listing     string
+		listErr     error
+		backupErr   error
+		wantCalls   [][]string
+		wantErr     error
+	}{
+		{name: "no history days", wantCalls: [][]string{backup}},
+		{
+			name:        "older than history days",
+			historyDays: 30,
+			listing:     listing,
+			wantCalls:   [][]string{backup, list, {"purge", "drive:work/history/2026-11-14T085959Z", "-v"}},
+		},
+		{
+			name:        "no history yet",
+			historyDays: 30,
+			listErr:     errDirNotFound,
+			wantCalls:   [][]string{backup, list},
+		},
+		{
+			name:        "listing fails",
+			historyDays: 30,
+			listErr:     errRclone,
+			wantCalls:   [][]string{backup, list},
+			wantErr:     errRclone,
+		},
+		{
+			name:        "failed run",
+			historyDays: 30,
+			backupErr:   errRclone,
+			wantCalls:   [][]string{backup},
+			wantErr:     errRclone,
+		},
+		{
+			name:        "rclone args",
+			historyDays: 30,
+			rcloneArgs:  []string{"--dry-run"},
+			wantCalls:   [][]string{append(slices.Clone(backup), "--dry-run")},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls [][]string
+			runner := folderRunner{
+				home: "/home/me",
+				now:  func() time.Time { return now },
+				rclone: func(args []string, out io.Writer) error {
+					calls = append(calls, args)
+					switch args[0] {
+					case "sync":
+						return tt.backupErr
+					case "lsf":
+						fmt.Fprint(out, tt.listing)
+						return tt.listErr
+					}
+					return nil
+				},
+			}
+			work := folder{Name: "work", Path: "~/work", Remote: "drive:work", HistoryDays: tt.historyDays}
+
+			err := runner.sync(work, tt.rcloneArgs)
+
+			assert.Equal(t, err, tt.wantErr)
+			assert.DeepEqual(t, calls, tt.wantCalls)
 		})
 	}
 }
