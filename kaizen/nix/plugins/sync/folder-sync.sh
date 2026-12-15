@@ -3,13 +3,13 @@
 set -euo pipefail
 
 # Syncs the vault to work-drive:obsidian-backup/current; changed and deleted
-# files move to history/<UTC timestamp>. Under kaizen-notes-backup.service,
+# files move to history/<UTC timestamp>. Under kaizen-sync.service,
 # writes the outcome to $STATE_DIRECTORY/status.json for the plugin:
 # { state: running|ok|failed, started, finished, lastSuccess, error }; a run by
 # hand writes none. Extra arguments go to rclone (e.g. --dry-run).
 
 src="$HOME/Documents/Obsidian/work"
-# The remote also in the plugin's NotesBackupModel.js (REMOTE), which logs in to it.
+# The remote also in the plugin's SyncModel.js (REMOTE), which logs in to it.
 dest="work-drive:obsidian-backup"
 status="${STATE_DIRECTORY:+$STATE_DIRECTORY/status.json}"
 lastSuccess=$(jq -r '.lastSuccess // empty' "$status" 2>/dev/null || true)

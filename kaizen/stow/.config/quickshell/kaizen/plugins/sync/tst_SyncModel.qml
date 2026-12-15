@@ -1,9 +1,9 @@
 import QtQuick
 import QtTest
-import "NotesBackupModel.js" as Model
+import "SyncModel.js" as Model
 
 TestCase {
-    name: "NotesBackupModel"
+    name: "SyncModel"
 
     // Local times, so stamps read the same in any zone.
     readonly property date now: new Date(2026, 10, 30, 14, 30)

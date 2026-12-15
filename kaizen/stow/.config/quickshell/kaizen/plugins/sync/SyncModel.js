@@ -1,6 +1,6 @@
 .pragma library
 
-// The rclone remote notes-backup.sh syncs to.
+// The rclone remote folder-sync syncs to.
 var REMOTE = "work-drive:";
 
 // A backup older than this, or a run going this long, is stale.

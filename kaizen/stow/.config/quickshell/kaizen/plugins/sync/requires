@@ -1,0 +1,6 @@
+# What the sync plugin and its units call; format in the shell tree's requires.
+cmd folder-sync
+cmd nmcli
+cmd notify-send
+cmd rclone
+cmd systemctl

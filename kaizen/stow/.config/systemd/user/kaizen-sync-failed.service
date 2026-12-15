@@ -1,0 +1,7 @@
+[Unit]
+Description=Folder sync failure notification
+ConditionPathExists=%h/.config/kaizen/plugins/sync.jsonc
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env notify-send --app-name "Sync" --urgency critical "Sync failed" "journalctl --user -u kaizen-sync"

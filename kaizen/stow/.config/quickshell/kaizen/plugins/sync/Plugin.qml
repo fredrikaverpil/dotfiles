@@ -3,9 +3,9 @@ import Quickshell
 import Quickshell.Io
 import qs.Ui as Ui
 
-import "NotesBackupModel.js" as Model
+import "SyncModel.js" as Model
 
-// The last run of kaizen-notes-backup.service, which backs up the work notes
+// The last run of kaizen-sync.service, which backs up the work notes
 // to Google Drive, from the status.json it writes. Always shown: quiet while
 // recent, a warning when stale, an alert on failure. Left-click backs up now,
 // or logs in to the remote again when its login no longer works.
@@ -19,7 +19,7 @@ Ui.Plugin {
     readonly property string error: Model.error(plugin.status)
 
     function backUp() {
-        Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "kaizen-notes-backup.service"]);
+        Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "kaizen-sync.service"]);
     }
 
     function logIn() {
@@ -32,29 +32,29 @@ Ui.Plugin {
             action: () => plugin.view.kind === "loggedOut" ? plugin.logIn() : plugin.backUp()
         })
     menuItems: Object.assign({
-        "plugins.notes-backup": {
+        "plugins.sync": {
             icon: plugin.view.icon,
-            label: "Notes backup"
+            label: "Sync"
         },
-        "plugins.notes-backup.status": {
+        "plugins.sync.status": {
             icon: plugin.view.icon,
             label: plugin.view.label,
             enabled: false
         }
     }, plugin.error ? {
-        "plugins.notes-backup.error": {
+        "plugins.sync.error": {
             icon: "\u{F0026}",
             label: plugin.error,
             enabled: false
         }
     } : {}, {
-        "plugins.notes-backup.login": {
+        "plugins.sync.login": {
             icon: "\u{F0342}",
             label: "Log in to Google Drive",
             enabled: plugin.view.kind === "loggedOut" && !login.running,
             action: () => plugin.logIn()
         },
-        "plugins.notes-backup.run": {
+        "plugins.sync.run": {
             icon: "󰑐",
             label: "Back up now",
             enabled: plugin.view.kind !== "running",
@@ -82,7 +82,7 @@ Ui.Plugin {
     }
 
     FileView {
-        path: Ui.Paths.state + "/plugins/notes-backup/status.json"
+        path: Ui.Paths.state + "/plugins/sync/status.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

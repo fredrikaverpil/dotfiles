@@ -1,0 +1,7 @@
+{
+  "id": "sync",
+  "name": "Sync",
+  "version": "0.1.0",
+  "api": 1,
+  "units": ["kaizen-sync.timer"]
+}

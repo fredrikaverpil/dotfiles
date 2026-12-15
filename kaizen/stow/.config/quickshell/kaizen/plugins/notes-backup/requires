@@ -1,6 +1,0 @@
-# What the notes-backup plugin and its units call; format in the shell tree's requires.
-cmd nmcli
-cmd notes-backup
-cmd notify-send
-cmd rclone
-cmd systemctl
