@@ -16,7 +16,6 @@ require("lazyload").on_vim_enter(function()
         antigravity = { cmd = { "agy", "--continue" } },
         codex = { cmd = { "codex", "resume", "--last" } },
         opencode = { cmd = { "opencode", "--continue" } },
-        gemini = { cmd = { "gemini", "--resume" } },
         pi = { cmd = { "pi", "--continue" } },
         omp = { cmd = { "omp", "--resume" } },
         vibe = { cmd = { "vibe", "--continue" } },

@@ -21,7 +21,6 @@ in
     # across config levels; platform/host configs can add more)
     llmAgents = [
       "claude-code"
-      "gemini-cli"
       "opencode2"
       "pi"
     ];

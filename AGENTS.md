@@ -47,7 +47,7 @@ repository. The README covers the layers, rebuild, update and Stow commands:
   `lib.mkRpiNixos` functions from `nix/lib/`
 - **Host discovery**: Configurations auto-match hostname from
   `nix/hosts/$HOSTNAME/`
-- **LLM agent CLIs**: Packaged agents (claude-code, codex, gemini-cli,
+- **LLM agent CLIs**: Packaged agents (antigravity-cli, claude-code, codex,
   opencode, pi, ...) come from the `llm-agents` flake input
   (numtide/llm-agents.nix) and are declared via the `llmAgents` option in
   `nix/shared/home/llm-agents.nix` (mergeable across common → platform → host
