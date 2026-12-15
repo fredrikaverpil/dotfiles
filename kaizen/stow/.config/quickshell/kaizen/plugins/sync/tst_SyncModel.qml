@@ -239,12 +239,55 @@ TestCase {
                     icon: Model.ICONS.loggedOut,
                     label: "Logged out of work-drive:; last backup 14:00"
                 }
+            },
+            {
+                tag: "manual, none",
+                manual: true,
+                status: null,
+                want: {
+                    kind: "ok",
+                    role: "off",
+                    icon: Model.ICONS.ok,
+                    label: "No backup yet"
+                }
+            },
+            {
+                tag: "manual, old",
+                manual: true,
+                status: {
+                    state: "ok",
+                    lastSuccess: iso(13, 2, 25)
+                },
+                want: {
+                    kind: "ok",
+                    role: "off",
+                    icon: Model.ICONS.ok,
+                    label: "Backed up Wed 13:02"
+                }
+            },
+            {
+                tag: "manual, running too long",
+                manual: true,
+                status: {
+                    state: "running",
+                    started: iso(13, 0)
+                },
+                want: {
+                    kind: "stale",
+                    role: "wood",
+                    icon: Model.ICONS.stale,
+                    label: "Backing up since 13:00; no backup yet"
+                }
             }
         ];
     }
 
     function test_view(data) {
-        compare(Model.view(data.status, now, "work-drive:obsidian-backup"), data.want);
+        const folder = {
+            remote: "work-drive:obsidian-backup",
+            auto: !data.manual
+        };
+        compare(Model.view(data.status, now, folder), data.want);
     }
 
     function test_error_data() {

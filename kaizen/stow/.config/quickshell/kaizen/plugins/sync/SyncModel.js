@@ -1,6 +1,6 @@
 .pragma library
 
-// A backup older than this, or a run going this long, is stale.
+// An auto folder's backup older than this, or a run going this long, is stale.
 var STALE_MS = 60 * 60 * 1000;
 
 var ICONS = {
@@ -65,15 +65,17 @@ function loggedOut(status) {
   return !!status && status.state === "failed" && LOGIN.test(status.error || "");
 }
 
-// The indicator for a folder syncing to remote, with status at now:
+// The indicator for folder, a config entry, with status at now:
 // { kind, role, icon, label }. A failure outranks a stale backup; a run that
-// went stale shows as stale.
-function view(status, now, remote) {
+// went stale shows as stale. Only an auto folder's backup goes stale: a manual
+// one waits for the user.
+function view(status, now, folder) {
   var last = status && status.lastSuccess;
   var since = last ? "last backup " + stamp(new Date(last), now) : "no backup yet";
-  if (!status) return show("stale", "wood", "No backup yet");
+  if (!status && folder.auto === true) return show("stale", "wood", "No backup yet");
+  if (!status) return show("ok", "off", "No backup yet");
   if (loggedOut(status))
-    return show("loggedOut", "rose", "Logged out of " + loginRemote(remote) + "; " + since);
+    return show("loggedOut", "rose", "Logged out of " + loginRemote(folder.remote) + "; " + since);
   if (status.state === "failed")
     return show(
       "failed",
@@ -88,7 +90,7 @@ function view(status, now, remote) {
       "wood",
       "Backing up since " + stamp(new Date(status.started), now) + "; " + since,
     );
-  if (older(last, now)) return show("stale", "wood", capitalize(since));
+  if (folder.auto === true && older(last, now)) return show("stale", "wood", capitalize(since));
   return show("ok", "off", "Backed up " + stamp(new Date(last), now));
 }
 

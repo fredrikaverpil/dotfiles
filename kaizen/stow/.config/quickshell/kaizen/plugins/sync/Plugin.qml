@@ -20,7 +20,7 @@ Ui.Plugin {
     // finished, lastSuccess, error }.
     property var statuses: ({})
     property date now: new Date()
-    readonly property var views: plugin.folders.map(folder => Model.view(plugin.statuses[folder.name] || null, plugin.now, folder.remote))
+    readonly property var views: plugin.folders.map(folder => Model.view(plugin.statuses[folder.name] || null, plugin.now, folder))
     readonly property int worst: Model.worst(plugin.views)
     readonly property var autoNames: plugin.folders.filter(folder => folder.auto === true).map(folder => folder.name)
     // The remote login renews, set while it runs.
