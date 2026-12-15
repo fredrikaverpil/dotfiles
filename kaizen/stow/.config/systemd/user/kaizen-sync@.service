@@ -1,0 +1,17 @@
+# One run of folder %i in sync.jsonc, started by hand: the plugin's Back up
+# now, or systemctl --user start. Never enabled. Unlike kaizen-sync.service it
+# neither retries nor notifies, and runs offline too: the bar and the folder's
+# menu node show a failure, and the timer's start limit sees none of these.
+[Unit]
+Description=Folder sync of %i
+ConditionPathExists=%h/.config/kaizen/plugins/sync.jsonc
+
+[Service]
+Type=oneshot
+# %i, not %I: a folder name's dashes are not escaped slashes.
+ExecStart=/usr/bin/env folder-sync %i
+# $STATE_DIRECTORY; the folder's <name>.json and lock, shared with the timer's
+# runs.
+StateDirectory=kaizen-shell/plugins/sync
+StateDirectoryMode=0700
+Slice=background.slice

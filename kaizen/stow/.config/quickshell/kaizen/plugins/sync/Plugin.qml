@@ -7,9 +7,10 @@ import qs.Ui as Ui
 import "SyncModel.js" as Model
 
 // The last run of each folder in the config's folders, from the <name>.json
-// kaizen-sync.service writes. Always shown, as the worst of them: quiet while
-// recent, a warning when stale, an alert on failure. Left-click syncs the auto
-// folders now, or logs in to a remote again when its login no longer works.
+// folder-sync writes. Always shown, as the worst of them: quiet while recent, a
+// warning when stale, an alert on failure. Left-click syncs the auto folders
+// now, or logs in to a remote again when its login no longer works. Runs from
+// here go through kaizen-sync@<name>.service, never the timer's unit.
 Ui.Plugin {
     id: plugin
 
@@ -21,11 +22,17 @@ Ui.Plugin {
     property date now: new Date()
     readonly property var views: plugin.folders.map(folder => Model.view(plugin.statuses[folder.name] || null, plugin.now, folder.remote))
     readonly property int worst: Model.worst(plugin.views)
+    readonly property var autoNames: plugin.folders.filter(folder => folder.auto === true).map(folder => folder.name)
     // The remote login renews, set while it runs.
     property string loginRemote: ""
 
+    function sync(names) {
+        if (names.length > 0)
+            Quickshell.execDetached(["systemctl", "--user", "start", "--no-block"].concat(names.map(name => "kaizen-sync@" + name + ".service")));
+    }
+
     function syncAuto() {
-        Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "kaizen-sync.service"]);
+        plugin.sync(plugin.autoNames);
     }
 
     function logIn(remote) {
@@ -81,11 +88,17 @@ Ui.Plugin {
                     enabled: !login.running,
                     action: () => plugin.logIn(folder.remote)
                 };
+            items[node + ".run"] = {
+                icon: "󰑐",
+                label: "Back up now",
+                enabled: view.kind !== "running",
+                action: () => plugin.sync([folder.name])
+            };
         });
         items["plugins.sync.run"] = {
             icon: "󰑐",
-            label: "Back up now",
-            enabled: plugin.worst < 0 || plugin.views[plugin.worst].kind !== "running",
+            label: "Back up all auto folders now",
+            enabled: plugin.autoNames.length > 0,
             action: () => plugin.syncAuto()
         };
         return items;
@@ -99,14 +112,14 @@ Ui.Plugin {
         onTriggered: plugin.now = new Date()
     }
 
-    // Opens the browser; rclone stores the new token in rclone.conf. A run
-    // after it replaces the failed status.
+    // Opens the browser; rclone stores the new token in rclone.conf. A run of
+    // the folders on that remote replaces their failed status.
     Process {
         id: login
         command: ["timeout", "300", "rclone", "config", "reconnect", plugin.loginRemote, "--auto-confirm"]
         onExited: function (exitCode) {
             if (exitCode === 0)
-                plugin.syncAuto();
+                plugin.sync(plugin.folders.filter(folder => Model.loginRemote(folder.remote) === plugin.loginRemote).map(folder => folder.name));
         }
     }
 

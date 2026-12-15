@@ -1,5 +1,7 @@
-# One run of the auto folders in sync.jsonc; kaizen-sync.timer starts it, the
-# plugin's Back up now too. Offline skips the run instead of failing it.
+# One run of the auto folders in sync.jsonc, started only by kaizen-sync.timer:
+# runs by hand use kaizen-sync@.service, so this start limit and failure
+# notification see timer runs alone. Offline skips the run instead of failing
+# it.
 [Unit]
 Description=Folder sync
 ConditionPathExists=%h/.config/kaizen/plugins/sync.jsonc
