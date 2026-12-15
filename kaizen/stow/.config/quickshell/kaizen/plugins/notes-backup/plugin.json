@@ -1,0 +1,7 @@
+{
+  "id": "notes-backup",
+  "name": "Notes backup",
+  "version": "0.1.0",
+  "api": 1,
+  "units": ["kaizen-notes-backup.timer"]
+}

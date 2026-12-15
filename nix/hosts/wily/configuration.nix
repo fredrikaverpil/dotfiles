@@ -9,6 +9,7 @@
     ../../shared/system/linux-desktop.nix
     ../../../kaizen/nix
     ../../../kaizen/nix/plugins/calendar
+    ../../../kaizen/nix/plugins/notes-backup
     ../../shared/system/thinkpad.nix
   ]
   # Work-only config from the private submodule; an uninitialised submodule

@@ -1,0 +1,12 @@
+# Every 15 minutes; Persistent catches up on a run missed while suspended.
+[Unit]
+Description=Notes backup to Google Drive every 15 minutes
+ConditionPathExists=%h/.config/kaizen/plugins/notes-backup.jsonc
+PartOf=graphical-session.target
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=kaizen-session.target

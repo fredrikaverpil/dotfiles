@@ -1,0 +1,7 @@
+[Unit]
+Description=Notes backup failure notification
+ConditionPathExists=%h/.config/kaizen/plugins/notes-backup.jsonc
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env notify-send --app-name "Notes backup" --urgency critical "Notes backup failed" "journalctl --user -u kaizen-notes-backup"
