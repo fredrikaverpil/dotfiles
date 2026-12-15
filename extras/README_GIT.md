@@ -86,6 +86,19 @@ Note that `core.sshCommand` is single-valued: a later include that also sets it
 entirely — it does not merge. When using this mode, repeat the `IdentityAgent`
 option in that file's `sshCommand` too.
 
+Generate a key pair inside 1Password, so the private key never touches disk,
+and print its public key (needs the `op` CLI, unlocked through the app via
+Settings -> Developer -> "Integrate with 1Password CLI"):
+
+```sh
+op item create --vault <vault> --category ssh --title "git signing" \
+  --ssh-generate-key ed25519
+op item get "git signing" --vault <vault> --fields "public key"
+```
+
+Add the public key on GitHub (Settings -> SSH and GPG keys) as a signing key,
+an authentication key, or both.
+
 Optionally enable commit signing
 ([1Password docs](https://www.1password.dev/ssh/git-commit-signing)) with
 `~/.gitconfig_signing`:
@@ -99,6 +112,25 @@ Optionally enable commit signing
 	format = ssh
 [gpg "ssh"]
 	program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+```
+
+#### Using 1Password in NixOS
+
+`programs._1password-gui` installs the app and puts `op-ssh-sign` on `PATH`.
+
+- In Settings -> Developer, enable "Use the SSH agent". The agent offers keys
+  from each account's Personal, Private or Employee vault unless
+  `~/.config/1Password/ssh/agent.toml` says otherwise.
+- Export `SSH_AUTH_SOCK="$HOME/.1password/agent.sock"`. Then both `ssh` and
+  `op-ssh-sign` reach the agent, so no `~/.gitconfig_ssh` is needed.
+- The socket exists only while the app runs: autostart it with `--silent` to
+  start in the tray.
+
+`~/.gitconfig_signing` is the same as on macOS, apart from the program:
+
+```gitconfig
+[gpg "ssh"]
+	program = "op-ssh-sign"
 ```
 
 ### Proton Pass (using `ssh-keygen`)
