@@ -1,7 +1,7 @@
 // Command folder-sync syncs the folders listed in ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes, or asks
 // Syncthing to rescan them.
 //
-// Usage: folder-sync [-config PATH] [-status] [NAME...] [-- RCLONE_ARGS...]
+// Usage: folder-sync [-config PATH] [-status | -has-auto] [NAME...] [-- RCLONE_ARGS...]
 //
 // Without a NAME it syncs every folder with auto set. A backup folder syncs to REMOTE/current; changed and deleted
 // files move to REMOTE/history/<UTC timestamp>. After a successful run, history older than historyDays is purged. With
@@ -12,6 +12,9 @@
 // A syncthing folder is the Syncthing folder of its name, reached through the API that
 // ~/.config/syncthing/config.xml describes: a run asks Syncthing to rescan it and writes no status. -status prints the
 // state of the named syncthing folders, or of all of them, one JSON line each, for the plugin to poll.
+//
+// -has-auto exits 0 when the config lists an auto folder, 1 when it lists none and 255 when it cannot tell: as
+// systemd's ExecCondition= reads them, kaizen-sync.service runs, skips or fails.
 package main
 
 import (
@@ -41,30 +44,54 @@ var errUsage = errors.New("usage")
 // errDirNotFound marks rclone's exit status 3: the directory was not found.
 var errDirNotFound = errors.New("directory not found")
 
+// errNoAuto marks a config that lists no auto folder, for -has-auto.
+var errNoAuto = errors.New("no auto folder")
+
+// errCondition marks a -has-auto that cannot tell.
+var errCondition = errors.New("condition")
+
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	err := run(os.Args[1:])
+	switch {
+	case err == nil:
+	case errors.Is(err, errNoAuto):
+		// A skip, not a failure: nothing to log.
+		os.Exit(1)
+	case errors.Is(err, errCondition):
 		fmt.Fprintf(os.Stderr, "<3>folder-sync: %v\n", err)
-		if errors.Is(err, errUsage) {
-			os.Exit(2)
-		}
+		os.Exit(255)
+	case errors.Is(err, errUsage):
+		fmt.Fprintf(os.Stderr, "<3>folder-sync: %v\n", err)
+		os.Exit(2)
+	default:
+		fmt.Fprintf(os.Stderr, "<3>folder-sync: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run(args []string) error {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		return err
-	}
 	flags := flag.NewFlagSet("folder-sync", flag.ContinueOnError)
-	configPath := flags.String("config", filepath.Join(configDir, "kaizen", "plugins", "sync.jsonc"), "config file")
+	configPath := flags.String("config", "", "config file (default $XDG_CONFIG_HOME/kaizen/plugins/sync.jsonc)")
 	printStatus := flags.Bool("status", false, "print the state of syncthing folders as JSON lines")
+	hasAuto := flags.Bool("has-auto", false, "exit 0 when the config lists an auto folder, 1 when not, 255 on an error")
 	// The flag package would drop a "--".
 	args, rcloneArgs := splitArgs(args)
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("%w: %v", errUsage, err)
 	}
 	names := flags.Args()
+	configDir, err := os.UserConfigDir()
+	switch {
+	case err != nil && *hasAuto:
+		return fmt.Errorf("%w: %v", errCondition, err)
+	case err != nil:
+		return err
+	case *configPath == "":
+		*configPath = filepath.Join(configDir, "kaizen", "plugins", "sync.jsonc")
+	}
+	if *hasAuto {
+		return hasAutoFolder(*configPath)
+	}
 	var cfg config
 	if err := readJSONC(*configPath, &cfg); err != nil {
 		return fmt.Errorf("%w: %v", errUsage, err)
@@ -115,6 +142,22 @@ func syncFolder(runner folderRunner, client func() (*syncthing, error), f folder
 		return err
 	}
 	return s.rescan(f.Name)
+}
+
+// hasAutoFolder returns nil when the config at path lists an auto folder, errNoAuto when it lists none, and an
+// errCondition error when it cannot be read.
+func hasAutoFolder(path string) error {
+	var cfg config
+	if err := readJSONC(path, &cfg); err != nil {
+		return fmt.Errorf("%w: %v", errCondition, err)
+	}
+	if err := cfg.validate(); err != nil {
+		return fmt.Errorf("%w: %s: %v", errCondition, path, err)
+	}
+	if !slices.ContainsFunc(cfg.Folders, func(f folder) bool { return f.Auto }) {
+		return errNoAuto
+	}
+	return nil
 }
 
 // writeStatuses writes the state of the named syncthing folders, or of every syncthing folder, to out as JSON lines.

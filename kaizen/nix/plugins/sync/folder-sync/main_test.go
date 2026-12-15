@@ -82,6 +82,44 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestHasAutoFolder(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		config string
+		want   error
+	}{
+		{
+			name:   "auto folder",
+			config: `{"folders": [{"name": "personal", "mode": "syncthing"}, {"name": "work", "path": "~/w", "remote": "d:w", "mode": "backup", "auto": true}]}`,
+			want:   nil,
+		},
+		{
+			name:   "syncthing only",
+			config: `{"folders": [{"name": "personal", "mode": "syncthing"}]}`,
+			want:   errNoAuto,
+		},
+		{
+			name:   "invalid",
+			config: `{"folders": [{"name": "personal", "mode": "syncthing", "auto": true}]}`,
+			want:   errCondition,
+		},
+		{
+			name:   "not json",
+			config: `{`,
+			want:   errCondition,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "sync.jsonc")
+			assert.NilError(t, os.WriteFile(path, []byte(tt.config), 0o600))
+
+			err := hasAutoFolder(path)
+
+			assert.Assert(t, errors.Is(err, tt.want), "got %v, want %v", err, tt.want)
+		})
+	}
+}
+
 func TestSelectFolders(t *testing.T) {
 	work := folder{Name: "work", Auto: true}
 	personal := folder{Name: "personal"}
