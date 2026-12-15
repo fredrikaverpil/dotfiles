@@ -102,13 +102,6 @@ in
         "text/html"
       ] (_: "zen-beta.desktop");
 
-    environment.sessionVariables = {
-      # The Proton Pass app's SSH agent; the socket exists only while the app runs.
-      SSH_AUTH_SOCK = "$HOME/.ssh/proton-pass-ssh-agent.sock";
-      # pass-cli keeps its session key in gnome-keyring; the default kernel keyring is cleared on reboot.
-      PROTON_PASS_LINUX_KEYRING = "dbus";
-    };
-
     # NOTE: Berkeley Mono is installed manually, as it requires a license.
     fonts.packages = with pkgs; [
       # GTK's default UI font (`font-name`); without it fontconfig falls back to Noto Sans.
@@ -187,8 +180,6 @@ in
       resources
       mission-center
       (withGnomeLibsecret inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop)
-      (withGnomeLibsecret proton-pass)
-      proton-pass-cli
       # uwsm-app rejects the upstream entry ID, which contains a space.
       # TODO: drop once a release names its entry without a space.
       # https://github.com/ProtonMail/WebClients/issues/552

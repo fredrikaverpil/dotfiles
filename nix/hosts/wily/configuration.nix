@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   imports = [
     ../../shared/system/linux-desktop.nix
@@ -84,13 +89,24 @@
     };
   };
 
-  # Work-issued machine: 1Password holds the work vaults.
+  # Work-issued machine: 1Password holds the work vaults and serves SSH keys.
   programs._1password.enable = true;
   programs._1password-gui = {
     enable = true;
     polkitPolicyOwners = [ "fredrik" ];
   };
 
+  # 1Password's SSH agent (Settings → Developer → Use the SSH agent); the
+  # socket exists only while the app runs.
+  environment.sessionVariables.SSH_AUTH_SOCK = "$HOME/.1password/agent.sock";
+
   # Host-only system packages; shared ones live in nix/shared/system/.
-  environment.systemPackages = with pkgs; [ ];
+  environment.systemPackages = [
+    # Starts to the tray, so the SSH agent is up from login.
+    (pkgs.makeAutostartItem {
+      name = "com.onepassword.OnePassword";
+      package = config.programs._1password-gui.package;
+      appendExtraArgs = [ "--silent" ];
+    })
+  ];
 }

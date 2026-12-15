@@ -69,10 +69,19 @@
     gamescopeSession.enable = true;
   };
 
+  environment.sessionVariables = {
+    # The Proton Pass app's SSH agent; the socket exists only while the app runs.
+    SSH_AUTH_SOCK = "$HOME/.ssh/proton-pass-ssh-agent.sock";
+    # pass-cli keeps its session key in gnome-keyring; the default kernel keyring is cleared on reboot.
+    PROTON_PASS_LINUX_KEYRING = "dbus";
+  };
+
   # Host-only system packages; shared ones live in nix/shared/system/.
   environment.systemPackages = with pkgs; [
     (withGnomeLibsecret ente-desktop)
     (withGnomeLibsecret obsidian)
+    (withGnomeLibsecret proton-pass)
+    proton-pass-cli
     lutris # Battle.net and other non-Steam launchers.
     darktable
     lightcraft # Lags upstream; see kaizen/docs/issues.md.

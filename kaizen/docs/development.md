@@ -79,8 +79,8 @@ APIs, not newer features you did not know existed.
   `kaizen/stow/.config/systemd/user/`, `nix/shared/system/linux-desktop.nix`,
   `nix/shared/system/thinkpad.nix`, and the host's `configuration.nix` before
   asking.
-- **Proton Pass SSH agent:** SSH keys come from the Proton Pass app
-  (`SSH_AUTH_SOCK` in `nix/shared/system/linux-desktop.nix`), so the app must
+- **Proton Pass SSH agent:** On renoir, SSH keys come from the Proton Pass app
+  (`SSH_AUTH_SOCK` in `nix/hosts/renoir/configuration.nix`), so the app must
   be running. When locked, key requests wait 60 seconds for an unlock before
   failing with `Permission denied (publickey)`. Because niri ignores focus and
   urgency requests from an already-mapped window, the unlock prompt stays
