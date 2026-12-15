@@ -386,18 +386,23 @@ function lightning(ms) {
   return x * x;
 }
 
-// Strike `n`'s bolt, as points on a unit card, the same for every card on that
-// strike: a jagged `trunk` from the left edge to the right, by midpoint
-// displacement, and a shorter `fork` off its middle toward the far edge.
-function bolt(n) {
-  // mulberry32, seeded by the strike.
-  var state = n >>> 0;
-  function random() {
+// mulberry32: a function returning the next of `seed`'s numbers, 0 to 1, on
+// each call.
+function seededRandom(seed) {
+  var state = seed >>> 0;
+  return function () {
     state = (state + 0x6d2b79f5) >>> 0;
     var t = Math.imul(state ^ (state >>> 15), state | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
+  };
+}
+
+// Strike `n`'s bolt, as points on a unit card, the same for every card on that
+// strike: a jagged `trunk` from the left edge to the right, by midpoint
+// displacement, and a shorter `fork` off its middle toward the far edge.
+function bolt(n) {
+  var random = seededRandom(n);
   // Folded back between 0.15 and 0.85, clear of the corners, so that no run
   // flattens along an edge.
   function clamp(y) {
