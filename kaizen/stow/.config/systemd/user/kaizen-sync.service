@@ -1,5 +1,5 @@
-# One backup run; kaizen-sync.timer starts it, the plugin's Run now
-# too. Offline skips the run instead of failing it.
+# One run of the auto folders in sync.jsonc; kaizen-sync.timer starts it, the
+# plugin's Back up now too. Offline skips the run instead of failing it.
 [Unit]
 Description=Folder sync
 ConditionPathExists=%h/.config/kaizen/plugins/sync.jsonc
@@ -20,7 +20,7 @@ RestartSec=30s
 # covers the network coming back after resume and captive portals.
 ExecCondition=/usr/bin/env sh -c 'for _ in $$(seq 30); do [ "$$(nmcli networking connectivity check)" = full ] && exit 0; sleep 1; done; exit 1'
 ExecStart=/usr/bin/env folder-sync
-# $STATE_DIRECTORY; status.json, which the plugin reads.
+# $STATE_DIRECTORY; each folder's <name>.json, which the plugin reads, and its lock.
 StateDirectory=kaizen-shell/plugins/sync
 StateDirectoryMode=0700
 Slice=background.slice

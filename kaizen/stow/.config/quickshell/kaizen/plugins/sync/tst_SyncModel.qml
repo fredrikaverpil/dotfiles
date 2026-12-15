@@ -12,6 +12,96 @@ TestCase {
         return new Date(2026, 10, day || 30, hours, minutes).toISOString();
     }
 
+    function test_folders_data() {
+        const work = {
+            name: "work",
+            remote: "drive:work"
+        };
+        return [
+            {
+                tag: "valid",
+                config: {
+                    folders: [work]
+                },
+                want: [work]
+            },
+            {
+                tag: "invalid dropped",
+                config: {
+                    folders: [null,
+                        {
+                            name: "My notes",
+                            remote: "drive:"
+                        },
+                        {
+                            name: "work"
+                        },
+                        work]
+                },
+                want: [work]
+            },
+            {
+                tag: "no folders",
+                config: {},
+                want: []
+            }
+        ];
+    }
+
+    function test_folders(data) {
+        compare(Model.folders(data.config), data.want);
+    }
+
+    function test_login_remote_data() {
+        return [
+            {
+                tag: "path",
+                remote: "drive:notes/work",
+                want: "drive:"
+            },
+            {
+                tag: "root",
+                remote: "drive:",
+                want: "drive:"
+            }
+        ];
+    }
+
+    function test_login_remote(data) {
+        compare(Model.loginRemote(data.remote), data.want);
+    }
+
+    function test_worst_data() {
+        return [
+            {
+                tag: "none",
+                kinds: [],
+                want: -1
+            },
+            {
+                tag: "failed outranks stale",
+                kinds: ["ok", "stale", "failed", "running"],
+                want: 2
+            },
+            {
+                tag: "logged out outranks failed",
+                kinds: ["failed", "loggedOut"],
+                want: 1
+            },
+            {
+                tag: "first of equals",
+                kinds: ["ok", "ok"],
+                want: 0
+            }
+        ];
+    }
+
+    function test_worst(data) {
+        verify(Model.worst(data.kinds.map(kind => ({
+                    kind: kind
+                }))) === data.want);
+    }
+
     function test_parse_data() {
         return [
             {
@@ -147,14 +237,14 @@ TestCase {
                     kind: "loggedOut",
                     role: "rose",
                     icon: Model.ICONS.loggedOut,
-                    label: "Logged out of Google Drive; last backup 14:00"
+                    label: "Logged out of work-drive:; last backup 14:00"
                 }
             }
         ];
     }
 
     function test_view(data) {
-        compare(Model.view(data.status, now), data.want);
+        compare(Model.view(data.status, now, "work-drive:obsidian-backup"), data.want);
     }
 
     function test_error_data() {

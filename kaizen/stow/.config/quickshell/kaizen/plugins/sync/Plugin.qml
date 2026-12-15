@@ -1,66 +1,95 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import qs.Ui as Ui
 
 import "SyncModel.js" as Model
 
-// The last run of kaizen-sync.service, which backs up the work notes
-// to Google Drive, from the status.json it writes. Always shown: quiet while
-// recent, a warning when stale, an alert on failure. Left-click backs up now,
-// or logs in to the remote again when its login no longer works.
+// The last run of each folder in the config's folders, from the <name>.json
+// kaizen-sync.service writes. Always shown, as the worst of them: quiet while
+// recent, a warning when stale, an alert on failure. Left-click syncs the auto
+// folders now, or logs in to a remote again when its login no longer works.
 Ui.Plugin {
     id: plugin
 
-    // status.json, null until it loads: { state, started, finished, lastSuccess, error }.
-    property var status: null
+    readonly property string stateDir: Ui.Paths.state + "/plugins/sync"
+    readonly property var folders: Model.folders(plugin.config)
+    // Each folder's status by name, from <name>.json: { state, started,
+    // finished, lastSuccess, error }.
+    property var statuses: ({})
     property date now: new Date()
-    readonly property var view: Model.view(plugin.status, plugin.now)
-    readonly property string error: Model.error(plugin.status)
+    readonly property var views: plugin.folders.map(folder => Model.view(plugin.statuses[folder.name] || null, plugin.now, folder.remote))
+    readonly property int worst: Model.worst(plugin.views)
+    // The remote login renews, set while it runs.
+    property string loginRemote: ""
 
-    function backUp() {
+    function syncAuto() {
         Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "kaizen-sync.service"]);
     }
 
-    function logIn() {
+    function logIn(remote) {
+        plugin.loginRemote = Model.loginRemote(remote);
         login.running = true;
     }
 
-    barIndicator: ({
-            label: plugin.view.icon,
-            foreground: plugin.shell.palette[plugin.view.role],
-            action: () => plugin.view.kind === "loggedOut" ? plugin.logIn() : plugin.backUp()
+    function setStatus(name, status) {
+        const statuses = Object.assign({}, plugin.statuses);
+        if (status)
+            statuses[name] = status;
+        else
+            delete statuses[name];
+        plugin.statuses = statuses;
+        plugin.now = new Date();
+    }
+
+    barIndicator: plugin.worst < 0 ? null : ({
+            label: plugin.views[plugin.worst].icon,
+            foreground: plugin.shell.palette[plugin.views[plugin.worst].role],
+            action: () => plugin.views[plugin.worst].kind === "loggedOut" ? plugin.logIn(plugin.folders[plugin.worst].remote) : plugin.syncAuto()
         })
-    menuItems: Object.assign({
-        "plugins.sync": {
-            icon: plugin.view.icon,
-            label: "Sync"
-        },
-        "plugins.sync.status": {
-            icon: plugin.view.icon,
-            label: plugin.view.label,
-            enabled: false
-        }
-    }, plugin.error ? {
-        "plugins.sync.error": {
-            icon: "\u{F0026}",
-            label: plugin.error,
-            enabled: false
-        }
-    } : {}, {
-        "plugins.sync.login": {
-            icon: "\u{F0342}",
-            label: "Log in to Google Drive",
-            enabled: plugin.view.kind === "loggedOut" && !login.running,
-            action: () => plugin.logIn()
-        },
-        "plugins.sync.run": {
+    menuItems: {
+        const items = {
+            "plugins.sync": {
+                icon: plugin.worst < 0 ? Model.ICONS.ok : plugin.views[plugin.worst].icon,
+                label: "Sync"
+            }
+        };
+        plugin.folders.forEach((folder, index) => {
+            const view = plugin.views[index];
+            const error = Model.error(plugin.statuses[folder.name] || null);
+            const node = "plugins.sync." + folder.name;
+            items[node] = {
+                icon: view.icon,
+                label: folder.name
+            };
+            items[node + ".status"] = {
+                icon: view.icon,
+                label: view.label,
+                enabled: false
+            };
+            if (error)
+                items[node + ".error"] = {
+                    icon: "\u{F0026}",
+                    label: error,
+                    enabled: false
+                };
+            if (view.kind === "loggedOut")
+                items[node + ".login"] = {
+                    icon: "\u{F0342}",
+                    label: "Log in to " + Model.loginRemote(folder.remote),
+                    enabled: !login.running,
+                    action: () => plugin.logIn(folder.remote)
+                };
+        });
+        items["plugins.sync.run"] = {
             icon: "󰑐",
             label: "Back up now",
-            enabled: plugin.view.kind !== "running",
-            action: () => plugin.backUp()
-        }
-    })
+            enabled: plugin.worst < 0 || plugin.views[plugin.worst].kind !== "running",
+            action: () => plugin.syncAuto()
+        };
+        return items;
+    }
 
     // Staleness moves with the clock.
     Timer {
@@ -70,26 +99,43 @@ Ui.Plugin {
         onTriggered: plugin.now = new Date()
     }
 
-    // Opens the browser; rclone stores the new token in rclone.conf. A backup
+    // Opens the browser; rclone stores the new token in rclone.conf. A run
     // after it replaces the failed status.
     Process {
         id: login
-        command: ["timeout", "300", "rclone", "config", "reconnect", Model.REMOTE, "--auto-confirm"]
+        command: ["timeout", "300", "rclone", "config", "reconnect", plugin.loginRemote, "--auto-confirm"]
         onExited: function (exitCode) {
             if (exitCode === 0)
-                plugin.backUp();
+                plugin.syncAuto();
         }
     }
 
-    FileView {
-        path: Ui.Paths.state + "/plugins/sync/status.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            plugin.now = new Date();
-            plugin.status = Model.parse(text());
+    // The folder must exist for its listing to see a first status file
+    // appear; kaizen-sync.service's StateDirectory= sets its mode.
+    Process {
+        running: true
+        command: ["mkdir", "-p", plugin.stateDir]
+        onExited: statusFiles.folder = "file://" + plugin.stateDir
+    }
+
+    FolderListModel {
+        id: statusFiles
+        nameFilters: ["*.json"]
+        showDirs: false
+    }
+
+    Instantiator {
+        model: statusFiles
+        delegate: FileView {
+            required property string filePath
+            required property string fileBaseName
+            path: filePath
+            watchChanges: true
+            printErrors: false
+            onFileChanged: reload()
+            onLoaded: plugin.setStatus(fileBaseName, Model.parse(text()))
+            onLoadFailed: plugin.setStatus(fileBaseName, null)
         }
-        onLoadFailed: plugin.status = null
+        onObjectRemoved: (index, object) => plugin.setStatus(object.fileBaseName, null)
     }
 }

@@ -1,8 +1,5 @@
 .pragma library
 
-// The rclone remote folder-sync syncs to.
-var REMOTE = "work-drive:";
-
 // A backup older than this, or a run going this long, is stale.
 var STALE_MS = 60 * 60 * 1000;
 
@@ -28,7 +25,25 @@ function stamp(at, now) {
     : DAYS[at.getDay()] + " " + time;
 }
 
-// status.json, or null when it is not an object with a state.
+// The config's folders that folder-sync accepts a name of.
+function folders(config) {
+  var list = config && Array.isArray(config.folders) ? config.folders : [];
+  return list.filter(function (folder) {
+    return (
+      !!folder &&
+      typeof folder.name === "string" &&
+      /^[a-z0-9][a-z0-9-]*$/.test(folder.name) &&
+      typeof folder.remote === "string"
+    );
+  });
+}
+
+// The remote a login renews: "drive:" of "drive:notes".
+function loginRemote(remote) {
+  return remote.slice(0, remote.indexOf(":") + 1);
+}
+
+// A folder's <name>.json, or null when it is not an object with a state.
 function parse(text) {
   try {
     var status = JSON.parse(text);
@@ -50,14 +65,15 @@ function loggedOut(status) {
   return !!status && status.state === "failed" && LOGIN.test(status.error || "");
 }
 
-// The indicator for status at now: { kind, role, icon, label }. A failure
-// outranks a stale backup; a run that went stale shows as stale.
-function view(status, now) {
+// The indicator for a folder syncing to remote, with status at now:
+// { kind, role, icon, label }. A failure outranks a stale backup; a run that
+// went stale shows as stale.
+function view(status, now, remote) {
   var last = status && status.lastSuccess;
   var since = last ? "last backup " + stamp(new Date(last), now) : "no backup yet";
   if (!status) return show("stale", "wood", "No backup yet");
   if (loggedOut(status))
-    return show("loggedOut", "rose", "Logged out of Google Drive; " + since);
+    return show("loggedOut", "rose", "Logged out of " + loginRemote(remote) + "; " + since);
   if (status.state === "failed")
     return show(
       "failed",
@@ -74,6 +90,19 @@ function view(status, now) {
     );
   if (older(last, now)) return show("stale", "wood", capitalize(since));
   return show("ok", "off", "Backed up " + stamp(new Date(last), now));
+}
+
+// Worst first, for the bar's one indicator.
+var RANK = ["loggedOut", "failed", "stale", "running", "ok"];
+
+// The index of the worst of views, or -1 when there is none.
+function worst(views) {
+  var found = -1;
+  views.forEach(function (view, index) {
+    if (found < 0 || RANK.indexOf(view.kind) < RANK.indexOf(views[found].kind))
+      found = index;
+  });
+  return found;
 }
 
 function show(kind, role, label) {

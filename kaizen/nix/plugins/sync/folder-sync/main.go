@@ -1,0 +1,336 @@
+// Command folder-sync syncs the folders listed in ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes.
+//
+// Usage: folder-sync [-config PATH] [NAME...] [-- RCLONE_ARGS...]
+//
+// Without a NAME it syncs every folder with auto set. A backup folder syncs to REMOTE/current; changed and deleted
+// files move to REMOTE/history/<UTC timestamp>. With $STATE_DIRECTORY set (as kaizen-sync.service sets it), each
+// folder's outcome goes to $STATE_DIRECTORY/<name>.json for the plugin, and runs of one folder wait on each other's
+// lock there; a run by hand writes no status. RCLONE_ARGS go to rclone (e.g. --dry-run).
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/tailscale/hujson"
+)
+
+// errUsage marks a bad command line or config, which no retry fixes.
+var errUsage = errors.New("usage")
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintf(os.Stderr, "<3>folder-sync: %v\n", err)
+		if errors.Is(err, errUsage) {
+			os.Exit(2)
+		}
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet("folder-sync", flag.ContinueOnError)
+	configPath := flags.String("config", filepath.Join(configDir, "kaizen", "plugins", "sync.jsonc"), "config file")
+	// The flag package would drop a "--".
+	args, rcloneArgs := splitArgs(args)
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%w: %v", errUsage, err)
+	}
+	names := flags.Args()
+	var cfg config
+	if err := readJSONC(*configPath, &cfg); err != nil {
+		return fmt.Errorf("%w: %v", errUsage, err)
+	}
+	if err := cfg.validate(); err != nil {
+		return fmt.Errorf("%w: %s: %v", errUsage, *configPath, err)
+	}
+	folders, err := cfg.selectFolders(names)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errUsage, err)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	runner := folderRunner{
+		home:     home,
+		stateDir: os.Getenv("STATE_DIRECTORY"),
+		now:      time.Now,
+		rclone:   rclone,
+	}
+	var failed []string
+	for _, f := range folders {
+		if err := runner.sync(f, rcloneArgs); err != nil {
+			fmt.Fprintf(os.Stderr, "<3>folder-sync: %s: %v\n", f.Name, err)
+			failed = append(failed, f.Name)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("failed: %s", strings.Join(failed, ", "))
+	}
+	return nil
+}
+
+// splitArgs splits the arguments at the first "--" into its own and rclone's.
+func splitArgs(args []string) (own, rcloneArgs []string) {
+	i := slices.Index(args, "--")
+	if i < 0 {
+		return args, nil
+	}
+	return args[:i], args[i+1:]
+}
+
+type config struct {
+	Folders []folder `json:"folders"`
+}
+
+// folder is one entry of the config's folders.
+type folder struct {
+	// Name names its status file and menu node.
+	Name string `json:"name"`
+	// Path is the local folder; a leading ~/ is the home directory.
+	Path string `json:"path"`
+	// Remote is the rclone remote and path, e.g. "drive:notes".
+	Remote string `json:"remote"`
+	// Mode is how it syncs: "backup", one way to the remote.
+	Mode string `json:"mode"`
+	// Auto puts it on kaizen-sync.timer.
+	Auto bool `json:"auto"`
+	// Exclude lists rclone filter patterns to leave out.
+	Exclude []string `json:"exclude"`
+}
+
+// validName fits a file name, a menu node id and a systemd instance name.
+var validName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+func (c config) validate() error {
+	seen := map[string]bool{}
+	for i, f := range c.Folders {
+		switch {
+		case !validName.MatchString(f.Name):
+			return fmt.Errorf("folders[%d]: name %q is not lowercase letters, digits and dashes", i, f.Name)
+		case seen[f.Name]:
+			return fmt.Errorf("folders[%d]: name %q is not unique", i, f.Name)
+		case f.Path == "":
+			return fmt.Errorf("folder %s: no path", f.Name)
+		case !strings.Contains(f.Remote, ":"):
+			return fmt.Errorf("folder %s: remote %q is not REMOTE:PATH", f.Name, f.Remote)
+		case f.Mode != "backup":
+			return fmt.Errorf("folder %s: mode %q is not backup", f.Name, f.Mode)
+		}
+		seen[f.Name] = true
+	}
+	return nil
+}
+
+// selectFolders returns the named folders in the order named, or every auto folder when none is named.
+func (c config) selectFolders(names []string) ([]folder, error) {
+	if len(names) == 0 {
+		var folders []folder
+		for _, f := range c.Folders {
+			if f.Auto {
+				folders = append(folders, f)
+			}
+		}
+		return folders, nil
+	}
+	folders := make([]folder, 0, len(names))
+	for _, name := range names {
+		i := slices.IndexFunc(c.Folders, func(f folder) bool { return f.Name == name })
+		if i < 0 {
+			return nil, fmt.Errorf("no folder %q", name)
+		}
+		folders = append(folders, c.Folders[i])
+	}
+	return folders, nil
+}
+
+func readJSONC(path string, v any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if data, err = hujson.Standardize(data); err != nil {
+		return fmt.Errorf("parse %s: %v", path, err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(v); err != nil {
+		return fmt.Errorf("parse %s: %v", path, err)
+	}
+	return nil
+}
+
+// status is a folder's <name>.json, which the plugin reads.
+type status struct {
+	State       string `json:"state"`
+	Started     string `json:"started"`
+	Finished    string `json:"finished,omitempty"`
+	LastSuccess string `json:"lastSuccess,omitempty"`
+	Error       string `json:"error,omitempty"`
+}
+
+const (
+	stampLayout   = "2006-01-02T15:04:05Z"
+	historyLayout = "2006-01-02T150405Z"
+)
+
+type folderRunner struct {
+	home string
+	// stateDir holds the status files and locks; "" writes none.
+	stateDir string
+	now      func() time.Time
+	// rclone runs rclone with args, writing its output to out.
+	rclone func(args []string, out io.Writer) error
+}
+
+func rclone(args []string, out io.Writer) error {
+	cmd := exec.Command("rclone", args...)
+	cmd.Stdout = out
+	cmd.Stderr = out
+	return cmd.Run()
+}
+
+// sync runs one folder and records its outcome.
+func (r folderRunner) sync(f folder, rcloneArgs []string) error {
+	if r.stateDir != "" {
+		unlock, err := lock(filepath.Join(r.stateDir, f.Name+".lock"))
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	previous, err := r.readStatus(f.Name)
+	if err != nil {
+		return err
+	}
+	now := r.now().UTC()
+	current := status{State: "running", Started: now.Format(stampLayout), LastSuccess: previous.LastSuccess}
+	if err := r.writeStatus(f.Name, current); err != nil {
+		return err
+	}
+	var log bytes.Buffer
+	runErr := r.rclone(backupArgs(f, r.home, now, rcloneArgs), io.MultiWriter(os.Stdout, &log))
+	current.Finished = r.now().UTC().Format(stampLayout)
+	if runErr != nil {
+		current.State = "failed"
+		current.Error = errorLines(log.String())
+	} else {
+		current.State = "ok"
+		current.LastSuccess = current.Finished
+	}
+	if err := r.writeStatus(f.Name, current); err != nil {
+		return err
+	}
+	return runErr
+}
+
+// backupArgs are rclone's arguments to back f up at now.
+func backupArgs(f folder, home string, now time.Time, extra []string) []string {
+	args := []string{
+		"sync", expandHome(f.Path, home), joinRemote(f.Remote, "current"),
+		"--backup-dir", joinRemote(f.Remote, "history/"+now.Format(historyLayout)),
+		"--stats-one-line", "-v",
+	}
+	for _, pattern := range f.Exclude {
+		args = append(args, "--exclude", pattern)
+	}
+	return append(args, extra...)
+}
+
+func expandHome(path, home string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return filepath.Join(home, rest)
+	}
+	return path
+}
+
+// joinRemote appends sub to remote, which may name the remote's root ("drive:").
+func joinRemote(remote, sub string) string {
+	if strings.HasSuffix(remote, ":") || strings.HasSuffix(remote, "/") {
+		return remote + sub
+	}
+	return remote + "/" + sub
+}
+
+var errorLine = regexp.MustCompile(`ERROR|CRITICAL|Failed`)
+
+// errorLines are the last three lines of log that report an error, or its last three lines if none does.
+func errorLines(log string) string {
+	var all, matched []string
+	scanner := bufio.NewScanner(strings.NewReader(log))
+	for scanner.Scan() {
+		all = append(all, scanner.Text())
+		if errorLine.MatchString(scanner.Text()) {
+			matched = append(matched, scanner.Text())
+		}
+	}
+	lines := matched
+	if len(lines) == 0 {
+		lines = all
+	}
+	return strings.Join(lines[max(0, len(lines)-3):], "\n")
+}
+
+func (r folderRunner) readStatus(name string) (status, error) {
+	var s status
+	if r.stateDir == "" {
+		return s, nil
+	}
+	data, err := os.ReadFile(filepath.Join(r.stateDir, name+".json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	// A corrupt file only loses the last success.
+	_ = json.Unmarshal(data, &s)
+	return s, nil
+}
+
+// writeStatus replaces <name>.json atomically.
+func (r folderRunner) writeStatus(name string, s status) error {
+	if r.stateDir == "" {
+		return nil
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(r.stateDir, name+".json")
+	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
+}
+
+// lock waits for an exclusive lock on path.
+func lock(path string) (unlock func(), err error) {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, fmt.Errorf("lock %s: %v", path, err)
+	}
+	return func() { file.Close() }, nil
+}
