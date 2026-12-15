@@ -692,6 +692,26 @@ TestCase {
             }));
     }
 
+    function test_notification_scan_sweeps_then_rests() {
+        verify(Notification.scan(0) === 0);
+        verify(Notification.scan(800) === 0.5);
+        fuzzyCompare(Notification.scan(400), 0.15625, 0.001);
+        fuzzyCompare(Notification.scan(1599), 1, 0.001);
+        verify(Notification.scan(1600) === -1);
+        verify(Notification.scan(2999) === -1);
+        verify(Notification.scan(3000 + 400) === Notification.scan(400));
+    }
+
+    function test_notification_scan_bytes_fill_rows_of_hex_pairs() {
+        const bytes = Notification.scanBytes(42, 3, 4);
+        const lines = bytes.split("\n");
+
+        compare(Notification.scanBytes(42, 3, 4), bytes);
+        verify(Notification.scanBytes(43, 3, 4) !== bytes);
+        compare(lines.length, 3);
+        lines.forEach(line => verify(/^[0-9a-f]{2}( [0-9a-f]{2}){3}$/.test(line)));
+    }
+
     function test_notification_alarm_rattles_in_two_bursts() {
         verify(Notification.alarmRattle(0) === 0);
         fuzzyCompare(Notification.alarmRattle(100), 1, 0.001);

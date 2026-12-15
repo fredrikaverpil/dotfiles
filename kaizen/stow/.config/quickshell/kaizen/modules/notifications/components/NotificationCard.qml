@@ -52,6 +52,7 @@ Rectangle {
     readonly property bool glowing: animated && row.animation === "glow"
     readonly property bool striking: animated && row.animation === "lightning"
     readonly property bool ringing: animated && row.animation === "alarm"
+    readonly property bool scanning: animated && row.animation === "scan"
     // A rule's icon takes the notification's place, which moves to the badge;
     // a rule's badge icon takes the badge's, leaving the notification's in place;
     // a rule's badge emoji takes the badge's over either.
@@ -329,6 +330,137 @@ Rectangle {
                 alarm.rings = NotificationLogic.alarmBursts.map((at, i) => NotificationLogic.alarmRing(now, i));
             }
         }
+    }
+
+    // An X-ray scanner: a beam sweeps the card, over its content, and in its
+    // wake the traffic shows through as bytes, under the content, fading out
+    // behind it. Both stay inside the card's border. Timed by the wall
+    // clock, so every scanning card sweeps in step, with the same bytes.
+    Item {
+        id: scan
+        property real progress: -1
+        property int sweep: 0
+        readonly property real wake: 140
+        readonly property real beamX: progress * (width + wake)
+        anchors.fill: parent
+        anchors.margins: root.border.width
+        visible: root.scanning && progress >= 0
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: scanMask
+        }
+
+        Item {
+            x: scan.beamX - scan.wake
+            width: scan.wake
+            height: parent.height
+            clip: true
+
+            Text {
+                x: -parent.x
+                width: scan.width
+                height: scan.height
+                topPadding: 4
+                leftPadding: 6
+                text: NotificationLogic.scanBytes(scan.sweep, Math.ceil(scan.height / 12), Math.ceil(scan.width / 18))
+                color: root.tint
+                opacity: 0.6
+                font.family: Ui.Fonts.mono
+                font.pixelSize: 10
+            }
+
+            // The tint washing the wake, strongest at the beam.
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0
+                        color: Qt.alpha(root.tint, 0)
+                    }
+                    GradientStop {
+                        position: 1
+                        color: Qt.alpha(root.tint, 0.22)
+                    }
+                }
+            }
+
+            // Hides the older bytes under the card's own colour.
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0
+                        color: root.color
+                    }
+                    GradientStop {
+                        position: 1
+                        color: Qt.alpha(root.color, 0)
+                    }
+                }
+            }
+        }
+
+        FrameAnimation {
+            running: root.scanning
+            onTriggered: {
+                const now = Date.now();
+                scan.progress = NotificationLogic.scan(now);
+                scan.sweep = Math.floor(now / NotificationLogic.scanPeriod);
+            }
+        }
+    }
+
+    Item {
+        id: scanBeam
+        anchors.fill: scan
+        z: 1
+        visible: scan.visible
+        layer.enabled: visible
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: scanMask
+        }
+
+        // A halo around a white-hot core.
+        Rectangle {
+            x: scan.beamX - width / 2
+            width: 18
+            height: parent.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: Qt.alpha(root.tint, 0)
+                }
+                GradientStop {
+                    position: 0.5
+                    color: Qt.alpha(root.tint, 0.6)
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.alpha(root.tint, 0)
+                }
+            }
+        }
+
+        Rectangle {
+            x: scan.beamX - width / 2
+            width: 2
+            height: parent.height
+            color: Qt.lighter(root.tint, 1.7)
+        }
+    }
+
+    Rectangle {
+        id: scanMask
+        width: scan.width
+        height: scan.height
+        radius: root.radius - root.border.width
+        visible: false
+        layer.enabled: root.scanning
     }
 
     ColumnLayout {

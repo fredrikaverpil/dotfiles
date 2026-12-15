@@ -100,8 +100,9 @@ var ruleCheck = record(
     // notifications; `lightning` strikes a jagged bolt across the card, border
     // and content, every few seconds; `alarm` rocks the card like an old alarm
     // clock's hammer between its bells, in two bursts, each sending a ring out
-    // from it over what is around it.
-    animation: oneOf(["orbit", "heartbeat", "glow", "lightning", "alarm"]),
+    // from it over what is around it; `scan` sweeps a beam across it like an
+    // X-ray scanner, the bytes of the traffic showing through in its wake.
+    animation: oneOf(["orbit", "heartbeat", "glow", "lightning", "alarm", "scan"]),
     // Shows one copy of an event reported by several apps: `group` names the
     // event; the `keep` copy shows and dismisses the group's others, which are
     // held briefly in case it arrives.
@@ -430,6 +431,34 @@ function bolt(n) {
     y: root.y < 0.5 ? 0.85 : 0.15,
   };
   return { trunk: trunk, fork: jag(root, tip, 2).concat([tip]) };
+}
+
+var scanPeriod = 3000;
+var scanSweep = 1600;
+
+// The scan beam's way across the card, 0 to 1, eased in and out, at `ms` into
+// its cycle; -1 while it rests.
+function scan(ms) {
+  var t = ms % scanPeriod;
+  if (t >= scanSweep) return -1;
+  var x = t / scanSweep;
+  return x * x * (3 - 2 * x);
+}
+
+// Sweep `n`'s bytes, as `rows` lines of `columns` hex pairs, the same for
+// every card on that sweep.
+function scanBytes(n, rows, columns) {
+  var random = seededRandom(n);
+  var lines = [];
+  for (var r = 0; r < rows; r++) {
+    var pairs = [];
+    for (var c = 0; c < columns; c++) {
+      var byte = Math.floor(256 * random());
+      pairs.push((byte < 16 ? "0" : "") + byte.toString(16));
+    }
+    lines.push(pairs.join(" "));
+  }
+  return lines.join("\n");
 }
 
 var alarmPeriod = 3000;
