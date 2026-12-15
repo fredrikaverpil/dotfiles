@@ -1,12 +1,17 @@
-// Command folder-sync syncs the folders listed in ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes.
+// Command folder-sync syncs the folders listed in ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes, or asks
+// Syncthing to rescan them.
 //
-// Usage: folder-sync [-config PATH] [NAME...] [-- RCLONE_ARGS...]
+// Usage: folder-sync [-config PATH] [-status] [NAME...] [-- RCLONE_ARGS...]
 //
 // Without a NAME it syncs every folder with auto set. A backup folder syncs to REMOTE/current; changed and deleted
 // files move to REMOTE/history/<UTC timestamp>. After a successful run, history older than historyDays is purged. With
 // $STATE_DIRECTORY set (as kaizen-sync.service sets it), each folder's outcome goes to $STATE_DIRECTORY/<name>.json for
 // the plugin, and runs of one folder wait on each other's lock there; a run by hand writes no status. RCLONE_ARGS go to
 // rclone (e.g. --dry-run); a run with them prunes nothing.
+//
+// A syncthing folder is the Syncthing folder of its name, reached through the API that
+// ~/.config/syncthing/config.xml describes: a run asks Syncthing to rescan it and writes no status. -status prints the
+// state of the named syncthing folders, or of all of them, one JSON line each, for the plugin to poll.
 package main
 
 import (
@@ -23,6 +28,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -52,6 +58,7 @@ func run(args []string) error {
 	}
 	flags := flag.NewFlagSet("folder-sync", flag.ContinueOnError)
 	configPath := flags.String("config", filepath.Join(configDir, "kaizen", "plugins", "sync.jsonc"), "config file")
+	printStatus := flags.Bool("status", false, "print the state of syncthing folders as JSON lines")
 	// The flag package would drop a "--".
 	args, rcloneArgs := splitArgs(args)
 	if err := flags.Parse(args); err != nil {
@@ -65,13 +72,19 @@ func run(args []string) error {
 	if err := cfg.validate(); err != nil {
 		return fmt.Errorf("%w: %s: %v", errUsage, *configPath, err)
 	}
-	folders, err := cfg.selectFolders(names)
-	if err != nil {
-		return fmt.Errorf("%w: %v", errUsage, err)
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
+	}
+	client := sync.OnceValues(func() (*syncthing, error) {
+		return newSyncthing(filepath.Join(configDir, "syncthing", "config.xml"))
+	})
+	if *printStatus {
+		return writeStatuses(cfg, names, client, home, os.Stdout)
+	}
+	folders, err := cfg.selectFolders(names)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errUsage, err)
 	}
 	runner := folderRunner{
 		home:     home,
@@ -81,13 +94,55 @@ func run(args []string) error {
 	}
 	var failed []string
 	for _, f := range folders {
-		if err := runner.sync(f, rcloneArgs); err != nil {
+		if err := syncFolder(runner, client, f, rcloneArgs); err != nil {
 			fmt.Fprintf(os.Stderr, "<3>folder-sync: %s: %v\n", f.Name, err)
 			failed = append(failed, f.Name)
 		}
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("failed: %s", strings.Join(failed, ", "))
+	}
+	return nil
+}
+
+// syncFolder runs one folder: a syncthing folder through client, any other through runner.
+func syncFolder(runner folderRunner, client func() (*syncthing, error), f folder, rcloneArgs []string) error {
+	if f.Mode != "syncthing" {
+		return runner.sync(f, rcloneArgs)
+	}
+	s, err := client()
+	if err != nil {
+		return err
+	}
+	return s.rescan(f.Name)
+}
+
+// writeStatuses writes the state of the named syncthing folders, or of every syncthing folder, to out as JSON lines.
+func writeStatuses(cfg config, names []string, client func() (*syncthing, error), home string, out io.Writer) error {
+	folders := cfg.Folders
+	if len(names) > 0 {
+		var err error
+		if folders, err = cfg.selectFolders(names); err != nil {
+			return fmt.Errorf("%w: %v", errUsage, err)
+		}
+	}
+	encoder := json.NewEncoder(out)
+	for _, f := range folders {
+		if f.Mode != "syncthing" {
+			if len(names) > 0 {
+				return fmt.Errorf("%w: folder %s is not a syncthing folder", errUsage, f.Name)
+			}
+			continue
+		}
+		st := syncthingStatus{Name: f.Name, State: "down"}
+		if s, err := client(); err != nil {
+			st.Error = err.Error()
+		} else {
+			st = s.status(f.Name, home)
+		}
+		if err := encoder.Encode(st); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -107,13 +162,13 @@ type config struct {
 
 // folder is one entry of the config's folders.
 type folder struct {
-	// Name names its status file and menu node.
+	// Name names its status file and menu node; a syncthing folder's is its Syncthing folder ID.
 	Name string `json:"name"`
 	// Path is the local folder; a leading ~/ is the home directory.
 	Path string `json:"path"`
 	// Remote is the rclone remote and path, e.g. "drive:notes".
 	Remote string `json:"remote"`
-	// Mode is how it syncs: "backup", one way to the remote.
+	// Mode is how it syncs: "backup", one way to the remote, or "syncthing", by the Syncthing folder of its name.
 	Mode string `json:"mode"`
 	// Auto puts it on kaizen-sync.timer.
 	Auto bool `json:"auto"`
@@ -134,12 +189,16 @@ func (c config) validate() error {
 			return fmt.Errorf("folders[%d]: name %q is not lowercase letters, digits and dashes", i, f.Name)
 		case seen[f.Name]:
 			return fmt.Errorf("folders[%d]: name %q is not unique", i, f.Name)
+		case f.Mode == "syncthing" && (f.Path != "" || f.Remote != "" || f.Auto || f.Exclude != nil || f.HistoryDays != 0):
+			return fmt.Errorf("folder %s: a syncthing folder takes only name and mode", f.Name)
+		case f.Mode == "syncthing":
+			// Syncthing holds its path and devices.
+		case f.Mode != "backup":
+			return fmt.Errorf("folder %s: mode %q is not backup or syncthing", f.Name, f.Mode)
 		case f.Path == "":
 			return fmt.Errorf("folder %s: no path", f.Name)
 		case !strings.Contains(f.Remote, ":"):
 			return fmt.Errorf("folder %s: remote %q is not REMOTE:PATH", f.Name, f.Remote)
-		case f.Mode != "backup":
-			return fmt.Errorf("folder %s: mode %q is not backup", f.Name, f.Mode)
 		case f.HistoryDays < 0:
 			return fmt.Errorf("folder %s: historyDays %d is negative", f.Name, f.HistoryDays)
 		}

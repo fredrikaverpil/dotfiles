@@ -46,7 +46,23 @@ func TestValidate(t *testing.T) {
 		{
 			name:    "unknown mode",
 			folders: []folder{{Name: "work", Path: "~/work", Remote: "drive:", Mode: "mirror"}},
-			want:    `folder work: mode "mirror" is not backup`,
+			want:    `folder work: mode "mirror" is not backup or syncthing`,
+		},
+		{
+			name:    "mistyped syncthing mode",
+			folders: []folder{{Name: "personal", Mode: "syncthingg"}},
+			want:    `folder personal: mode "syncthingg" is not backup or syncthing`,
+		},
+		{name: "syncthing", folders: []folder{work, {Name: "personal", Mode: "syncthing"}}},
+		{
+			name:    "syncthing with a path",
+			folders: []folder{{Name: "personal", Path: "~/personal", Mode: "syncthing"}},
+			want:    "folder personal: a syncthing folder takes only name and mode",
+		},
+		{
+			name:    "syncthing on the timer",
+			folders: []folder{{Name: "personal", Mode: "syncthing", Auto: true}},
+			want:    "folder personal: a syncthing folder takes only name and mode",
 		},
 		{
 			name:    "negative history days",

@@ -1,7 +1,8 @@
 { lib, pkgs, ... }:
 # folder-sync: syncs the folders a host lists in
-# ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes. Its units and
-# plugin live in kaizen/stow/; that file also enables them.
+# ~/.config/kaizen/plugins/sync.jsonc to their rclone remotes, or asks
+# Syncthing to rescan them. Its units and plugin live in kaizen/stow/; that
+# file also enables them.
 let
   folder-sync = pkgs.buildGo127Module {
     pname = "folder-sync";
