@@ -31,6 +31,7 @@ spawn_missing '^chrome-meet\.google\.com__-' \
   chromium --profile-directory=Work --app=https://meet.google.com/
 spawn_missing '^spotifast$' spotifast
 spawn_missing '^signal$' signal-desktop
+spawn_missing '^com\.onepassword\.OnePassword$' 1password
 
 # No window rule sends a terminal to workspace 2 -- ghostty's rules must stay
 # app-wide -- so focus it first and let the terminal open where focus is. Keyed
