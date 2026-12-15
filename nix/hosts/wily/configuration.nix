@@ -11,6 +11,7 @@
     ../../../kaizen/nix/plugins/calendar
     ../../../kaizen/nix/plugins/sync
     ../../shared/system/thinkpad.nix
+    ./syncthing.nix
   ]
   # Work-only config from the private submodule; an uninitialised submodule
   # is an empty directory, so public clones and CI evaluate without it.

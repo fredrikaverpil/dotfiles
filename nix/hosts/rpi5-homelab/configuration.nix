@@ -109,6 +109,7 @@ in
       3001 # Uptime Kuma - Service monitoring dashboard
       2283 # Immich - Photo management web interface
       8096 # Jellyfin - Media server web interface
+      22000 # Syncthing - wily on the LAN; renoir comes over Tailscale
     ];
 
     allowedUDPPorts = [
