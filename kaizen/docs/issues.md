@@ -189,8 +189,8 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
 
 ### LightCraft lacks fixes for the X100VI
 
-- **Symptom:** `renoir` installs `lightcraft` 0.22.0 from nixpkgs (upstream's
-  latest release) in
+- **Symptom:** `renoir` installs `lightcraft` 0.22.0 from nixpkgs (upstream
+  is at v0.23.0) in
   [`nix/hosts/renoir/configuration.nix`](../../nix/hosts/renoir/configuration.nix)
   to test Fujifilm X100VI RAF files (40 MP X-Trans CMOS 5 HR, the same sensor
   as the X-T5). Fujifilm fixes reach `renoir` only via nixpkgs.
@@ -198,7 +198,7 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   ([#3414](https://github.com/storytold/lightcraft/pull/3414)), upstream's flake
   builds offline again, so `renoir` could track upstream directly, at the cost
   of compiling locally on every bump.
-- **Wanted for the X100VI (all currently open upstream):**
+- **Wanted for the X100VI:**
   - Improved X-Trans demosaicing with less false color: the current algorithm
     shifts colors in fine textures and causes magenta fringing on clipped
     highlights
@@ -211,9 +211,11 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
     ([#380](https://github.com/storytold/lightcraft/issues/380)):
     [#3339](https://github.com/storytold/lightcraft/pull/3339) adds the eleven
     X-T5 simulations (same sensor), building on the X-T4 looks in
-    [#2445](https://github.com/storytold/lightcraft/pull/2445), while
-    [#3330](https://github.com/storytold/lightcraft/pull/3330) reads the film
-    simulation from maker notes.
+    [#2445](https://github.com/storytold/lightcraft/pull/2445). Reading the
+    film simulation from maker notes is left to
+    [#1209](https://github.com/storytold/lightcraft/pull/1209);
+    [#3330](https://github.com/storytold/lightcraft/pull/3330) was closed as
+    overlapping with it.
   - AI denoise for X-Trans sensors, currently refused
     ([#1760](https://github.com/storytold/lightcraft/issues/1760)):
     [#1828](https://github.com/storytold/lightcraft/pull/1828) or
@@ -221,9 +223,10 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   - Kelvin white balance: without color matrices, the X100VI only exposes a
     relative slider
     ([#730](https://github.com/storytold/lightcraft/issues/730));
-    [#2527](https://github.com/storytold/lightcraft/pull/2527) reads it from
-    the RAF's neutral multipliers.
-- **Status:** open; no item above has merged.
+    [#2527](https://github.com/storytold/lightcraft/pull/2527) (`178a254`)
+    reads it from the RAF's neutral multipliers, released in v0.23.0.
+- **Status:** Kelvin white balance released (v0.23.0, not yet in nixpkgs);
+  the rest open.
 - **Drop when:** remove each bullet once nixpkgs ships a release containing it
   (verify via
   `nix eval --raw .#nixosConfigurations.renoir.pkgs.lightcraft.version` and
