@@ -1,4 +1,7 @@
-{ pkgs, ... }:
+{ pkgs, channels, ... }:
+let
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+in
 {
   imports = [
     ../../../shared/home/linux.nix
@@ -9,7 +12,7 @@
 
   # Host-only user packages; shared ones live in nix/shared/home/.
   home.packages = with pkgs; [
-    neovim-0_13
+    unstable.neovim
   ];
 
   llmAgents = [

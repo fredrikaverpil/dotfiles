@@ -119,7 +119,12 @@ are wired up in `stow/shared/.config/nvim-fredrik/plugin/conform.lua`.
 - **Neovim comes from the platform's unstable channel** (`channels.unstable`:
   `nixos-unstable` on NixOS, `nixpkgs-darwin-unstable` on Darwin), declared per
   host in `nix/hosts/<host>/users/fredrik.nix`. For a release nixpkgs lacks,
-  override `neovim-unwrapped` and rewrap it with `wrapNeovim`
+  add a `neovim-0_<minor>` overlay in `nix/shared/overlays/default.nix` that
+  overrides `neovim-unwrapped` and rewraps it with `wrapNeovim`, switch the
+  hosts to it, and add an entry to `kaizen/docs/issues.md`. Commit `98d14075`
+  (0.13.0) is the template: the overlay passes the bundled parser set from
+  `cmake.deps/deps.txt` at the tag, and may need to adapt files nixpkgs'
+  `wrapNeovim` expects (there, the desktop entry's name)
 - **Upstream workarounds are tracked** in `kaizen/docs/issues.md`: a patch,
   override or `TODO: drop once …` for kaizen, a kaizen host or the shared
   toolchain (`nix/shared/toolchain.nix`) gets an entry

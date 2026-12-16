@@ -2,9 +2,12 @@
   config,
   lib,
   pkgs,
+  channels,
   ...
 }:
 let
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+
   llama-router = pkgs.writeShellApplication {
     name = "llama-router";
     runtimeInputs = [ pkgs.llama-cpp-vulkan ];
@@ -29,7 +32,7 @@ in
     llama-cpp-vulkan
     llama-router
     unsloth-desktop
-    neovim-0_13
+    unstable.neovim
   ];
 
   llmAgents = [ ];
