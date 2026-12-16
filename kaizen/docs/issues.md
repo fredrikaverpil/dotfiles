@@ -251,24 +251,6 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
   the directory.
 
-### hadolint fails to build on unstable and stable
-
-- **Symptom:** `haskellPackages.spdx` 1.1.0.1 fails to configure on unstable
-  and stable (26.11): its `Cabal-syntax` bounds exclude the 3.14 that ships with
-  GHC 9.12, the default since
-  [NixOS/nixpkgs#521260](https://github.com/NixOS/nixpkgs/pull/521260).
-  `hadolint` depends on it.
-- **Workaround:** `hadolint` is commented out in
-  [`nix/shared/toolchain.nix`](../../nix/shared/toolchain.nix).
-- **Upstream:** issue
-  [NixOS/nixpkgs#594855](https://github.com/NixOS/nixpkgs/issues/594855),
-  closed by PR [#596044](https://github.com/NixOS/nixpkgs/pull/596044)
-  (`51aaff5`, merged into `master`).
-- **Status:** merged (unreleased); not yet on `nixos-unstable`.
-- **Drop when:** the pinned `nixos-unstable` contains `51aaff5` and
-  `nix build --no-link --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixos-unstable.legacyPackages.x86_64-linux.hadolint'`
-  succeeds; then restore `hadolint` in the toolchain.
-
 ## Limitations
 
 - `qmlls` hover (`K`) is empty: it only displays Qt docs passed via `qmlls -d`,
