@@ -1,5 +1,7 @@
-{ pkgs, ... }:
+{ pkgs, channels, ... }:
 let
+  unstable = channels.unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+
   # The shell's emoji data, found as share/kaizen/emoji.json in the XDG data dirs.
   emoji =
     pkgs.runCommand "kaizen-emoji"
@@ -87,7 +89,12 @@ in
 
     # umbriel's session units, and its portal (Screencast, Screenshot) ahead of GTK's
     # under umbriel. Its start-umbriel and session file go unused under UWSM.
-    programs.umbriel.enable = true;
+    # From unstable on every host, so all hosts run the build umbriel/kaizen.toml targets.
+    programs.umbriel = {
+      enable = true;
+      package = unstable.umbriel;
+      portalPackage = unstable.xdg-desktop-portal-umbriel;
+    };
     # gnome-keyring's Secret portal, as niri's portal config names it. This file
     # shadows the portal package's umbriel-portals.conf, so it repeats its default.
     xdg.portal.config.umbriel = {
