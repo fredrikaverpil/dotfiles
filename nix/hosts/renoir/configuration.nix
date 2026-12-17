@@ -4,6 +4,7 @@
     ../../shared/system/linux-desktop.nix
     ../../../kaizen/nix
     ../../../kaizen/nix/plugins/calendar
+    ../../../kaizen/nix/plugins/sync
     ./kaizen-plugins/hello-tray
     ./syncthing.nix
     ../../shared/system/thinkpad.nix

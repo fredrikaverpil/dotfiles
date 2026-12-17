@@ -1,0 +1,4 @@
+{
+  // Synced by Syncthing; see the plugin in kaizen/stow/.
+  "folders": [{ "name": "personal", "mode": "syncthing" }]
+}
