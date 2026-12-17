@@ -79,6 +79,9 @@ Ui.Plugin {
         };
         plugin.folders.forEach((folder, index) => {
             const view = plugin.views[index];
+            // views lags folders for a moment after a config change.
+            if (!view)
+                return;
             const syncthing = folder.mode === "syncthing";
             const status = (syncthing ? plugin.syncthingStatuses : plugin.statuses)[folder.name] || null;
             const errors = syncthing ? Model.syncthingErrors(status) : [Model.error(status)].filter(error => error);
