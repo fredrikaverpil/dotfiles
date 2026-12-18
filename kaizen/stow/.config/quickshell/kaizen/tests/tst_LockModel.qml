@@ -78,6 +78,13 @@ TestCase {
         })), false);
     }
 
+    function test_lock_ended_by_the_compositor_before_a_restore_is_secure() {
+        const restored = Lock.begin(unlocked, true, false).state;
+        // BUG: a refused restore should stay requested and retry: the
+        // compositor refuses while the crashed shell's connection lingers.
+        compare(Lock.cancelled(restored), unlocked);
+    }
+
     function test_dpms_commands_run_only_for_a_real_state_transition() {
         compare(Lock.shouldSetDpms(false, true, true), true);
         compare(Lock.shouldSetDpms(false, false, false), true);
