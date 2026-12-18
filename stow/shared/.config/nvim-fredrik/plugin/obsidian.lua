@@ -17,6 +17,21 @@ require("lazyload").on_vim_enter(function()
     return os.date("%Y-%m-%d") .. "-" .. title
   end
 
+  -- A note in a vault's Research/ gets its own folder for its material.
+  local research_dirs = {}
+  for _, vault in pairs(vaults) do
+    research_dirs[vim.fs.joinpath(vault.path, "Research")] = true
+  end
+
+  ---@param spec { id: string, dir: obsidian.Path }
+  local function note_path(spec)
+    local id = tostring(spec.id)
+    if research_dirs[vim.fs.normalize(tostring(spec.dir))] then
+      return spec.dir / id / id
+    end
+    return spec.dir / id
+  end
+
   require("obsidian").setup({
     workspaces = vim.tbl_values(vaults),
 
@@ -43,10 +58,19 @@ require("lazyload").on_vim_enter(function()
           notes_subdir = "Meeting notes",
           note_id_func = date_prefixed_id,
         },
+        ["research"] = {
+          notes_subdir = "Research",
+          note_id_func = date_prefixed_id,
+        },
+        ["plan"] = {
+          notes_subdir = "Plans",
+          note_id_func = date_prefixed_id,
+        },
       },
     },
 
     note_id_func = date_prefixed_id,
+    note_path_func = note_path,
     frontmatter = {
       enabled = true,
       sort = false,
