@@ -189,6 +189,8 @@ func (d *daemon) do(r io.Reader) (string, error) {
 		return d.combine(req.IDs)
 	case "settings":
 		return "", d.setSettings(req)
+	case "projects":
+		return "", d.editProjects(req.Op, req.Projects)
 	}
 	inv, ok := d.items[req.ID]
 	if !ok {
@@ -903,6 +905,41 @@ func cleanProjects(projects []string) []string {
 func (d *daemon) rememberProject(project string) error {
 	d.projects = slices.DeleteFunc(d.projects, func(p string) bool { return p == project })
 	d.projects = slices.Insert(d.projects, 0, project)
+	return writeJSON(filepath.Join(d.state, "projects.json"), d.projects)
+}
+
+// editProjects changes projects.json: add moves a project to the front, remove drops one, rename replaces one in
+// place. Investigations keep the projects they name.
+func (d *daemon) editProjects(op string, projects []string) error {
+	want := map[string]int{"add": 1, "remove": 1, "rename": 2}
+	n, ok := want[op]
+	if !ok {
+		return fmt.Errorf("projects %q: want add, remove or rename", op)
+	}
+	if len(projects) != n {
+		return fmt.Errorf("projects %s: want %d project ids, got %d", op, n, len(projects))
+	}
+	clean := make([]string, n)
+	for i, project := range projects {
+		if clean[i] = strings.TrimSpace(project); clean[i] == "" {
+			return fmt.Errorf("projects %s: a project id is empty", op)
+		}
+	}
+	if op == "add" {
+		return d.rememberProject(clean[0])
+	}
+	i := slices.Index(d.projects, clean[0])
+	if i < 0 {
+		return fmt.Errorf("no project %q", clean[0])
+	}
+	switch {
+	case op == "remove":
+		d.projects = slices.Delete(d.projects, i, i+1)
+	case clean[1] != clean[0] && slices.Contains(d.projects, clean[1]):
+		return fmt.Errorf("project %q exists", clean[1])
+	default:
+		d.projects[i] = clean[1]
+	}
 	return writeJSON(filepath.Join(d.state, "projects.json"), d.projects)
 }
 

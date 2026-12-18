@@ -534,6 +534,74 @@ func TestSetSettings(t *testing.T) {
 	}
 }
 
+func TestEditProjects(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		op       string
+		projects []string
+		want     []string
+		wantErr  string
+	}{
+		{name: "add a new one first", op: "add", projects: []string{" c "}, want: []string{"c", "a", "b"}},
+		{name: "add moves a known one first", op: "add", projects: []string{"b"}, want: []string{"b", "a"}},
+		{name: "remove", op: "remove", projects: []string{"a"}, want: []string{"b"}},
+		{name: "rename in place", op: "rename", projects: []string{"b", " c "}, want: []string{"a", "c"}},
+		{name: "rename to itself", op: "rename", projects: []string{"a", "a"}, want: []string{"a", "b"}},
+		{
+			name:     "remove an unknown one",
+			op:       "remove",
+			projects: []string{"c"},
+			want:     []string{"a", "b"},
+			wantErr:  `no project "c"`,
+		},
+		{
+			name:     "rename to a known one",
+			op:       "rename",
+			projects: []string{"a", "b"},
+			want:     []string{"a", "b"},
+			wantErr:  `project "b" exists`,
+		},
+		{
+			name:     "an empty id",
+			op:       "rename",
+			projects: []string{"a", " "},
+			want:     []string{"a", "b"},
+			wantErr:  "a project id is empty",
+		},
+		{
+			name:     "too few ids",
+			op:       "rename",
+			projects: []string{"a"},
+			want:     []string{"a", "b"},
+			wantErr:  "want 2 project ids, got 1",
+		},
+		{
+			name:     "unknown op",
+			op:       "edit",
+			projects: []string{"a"},
+			want:     []string{"a", "b"},
+			wantErr:  "want add, remove or rename",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := &daemon{state: t.TempDir(), projects: []string{"a", "b"}}
+
+			err := d.editProjects(tt.op, tt.projects)
+
+			if tt.wantErr != "" {
+				assert.ErrorContains(t, err, tt.wantErr)
+				assert.DeepEqual(t, d.projects, tt.want)
+				return
+			}
+			assert.NilError(t, err)
+			var got []string
+			assert.NilError(t, readJSON(filepath.Join(d.state, "projects.json"), &got))
+			assert.DeepEqual(t, got, tt.want)
+			assert.DeepEqual(t, d.projects, tt.want)
+		})
+	}
+}
+
 func TestSourcesNote(t *testing.T) {
 	for _, tt := range []struct {
 		name       string

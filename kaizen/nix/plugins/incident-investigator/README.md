@@ -109,8 +109,8 @@ flowchart LR
 
 - **CLI and daemon (`investigate`):** One Go binary serves both roles.
   `investigate serve` runs the daemon, while client verbs (`draft`, `edit`,
-  `start`, `followup`, `cancel`, `delete`, `tag`) send a single request over
-  the socket and exit.
+  `start`, `followup`, `cancel`, `delete`, `tag`, `projects`) send a single
+  request over the socket and exit.
 - **Daemon service:** A systemd user service listening on
   `$XDG_RUNTIME_DIR/kaizen-incident-investigator.sock`. It owns all
   investigations, state files, and `claude` subprocesses, so shell reloads

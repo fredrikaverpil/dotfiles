@@ -48,6 +48,9 @@ const usage = `usage: investigate <verb> [args]
   branch ID INDEX TEXT           replay an investigation from its INDEXth message, edited to TEXT, as a new one
   settings [-model M] [-effort E]
                                  set the model and effort that runs start with; omitted ones are kept
+  projects add P | remove P | rename P Q
+                                 change the projects the window offers: add one to the front, remove one, or rename
+                                 one in place; investigations keep the projects they name
   cancel ID...                   stop running investigations
   delete ID...                   remove investigations and their files
   checkout DIR/REPO COMMIT       unpack a source repository at COMMIT into the run's directory; run by Claude`
@@ -183,6 +186,12 @@ func run(args []string) error {
 			return err
 		}
 		_, err := call(socket, request{Verb: verb, Model: *model, Effort: *effort})
+		return err
+	case "projects":
+		if len(args) < 2 {
+			return errUsage
+		}
+		_, err := call(socket, request{Verb: verb, Op: args[0], Projects: args[1:]})
 		return err
 	case "followup":
 		if len(args) != 2 {
@@ -373,6 +382,7 @@ type request struct {
 	Index      int      `json:"index,omitempty"`
 	Model      string   `json:"model,omitempty"`
 	Effort     string   `json:"effort,omitempty"`
+	Op         string   `json:"op,omitempty"`
 }
 
 type response struct {
