@@ -7,6 +7,17 @@
 Use the `plan-loop` skill before writing a plan, when I mention a
 `PLAN.md`, or when resuming after `/clear`.
 
+The details of a plan live in an Obsidian vault, `personal` or `work`: under
+`~/Documents/Obsidian/<vault>/` on Linux,
+`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/<vault>/` on macOS.
+Ask which vault to use. The repo's `PLAN.md` references the active plans there.
+
+Store a plan as `Plans/YYYY-MM-DD-<slug>.md`, started from the vault's
+`_templates/plan.md`: fill in `{{date}}` and `{{title}}` (the slug), and delete
+the sections that don't apply. If it needs sidecar files, move it into a folder,
+`Plans/YYYY-MM-DD-<slug>/YYYY-MM-DD-<slug>.md`, and update its reference in
+`PLAN.md`.
+
 ### Atomic, logical changes
 
 - Every set of code modifications that forms a distinct logical unit lives in
