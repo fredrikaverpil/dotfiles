@@ -527,6 +527,55 @@ TestCase {
         compare(got, data.want);
     }
 
+    function test_toolFor_data() {
+        const rename = {
+            key: "rename",
+            keys: ["F2"]
+        };
+        const remove = {
+            key: "remove",
+            keys: ["Shift", "Del"]
+        };
+        const row = {
+            key: "p",
+            tools: [rename, remove]
+        };
+        return [
+            {
+                tag: "one key",
+                row: row,
+                chord: "F2",
+                want: rename
+            },
+            {
+                tag: "a chord",
+                row: row,
+                chord: "Shift+Del",
+                want: remove
+            },
+            {
+                tag: "no such keys",
+                row: row,
+                chord: "Del",
+                want: null
+            },
+            {
+                tag: "no tools",
+                row: {
+                    key: "p"
+                },
+                chord: "F2",
+                want: null
+            }
+        ];
+    }
+
+    function test_toolFor(data) {
+        const got = Model.toolFor(data.row, data.chord);
+
+        compare(got, data.want);
+    }
+
     // 200x100 card in a 1000x600 area.
     function test_place_data() {
         return [

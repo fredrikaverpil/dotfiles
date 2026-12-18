@@ -9,7 +9,8 @@ import "MenuCardModel.js" as Model
 // key with a submenu's rows as its children. A context menu (`popup()`) hangs
 // from the pointer or a control and cascades its submenus. A row with `adds`
 // adds what was typed (MenuCardModel.search). The host runs the rows it is
-// handed.
+// handed; a row's tool runs with the menu left open, so its rows should stay
+// live.
 Item {
     id: overlay
 
@@ -257,6 +258,7 @@ Item {
                 card.settle();
             }
             onRunRequested: row => overlay.run(row)
+            onToolRequested: row => overlay.runRequested(row)
             onBackRequested: {
                 if (overlay.path.length)
                     overlay.drill(overlay.path.slice(0, -1));
@@ -338,6 +340,7 @@ Item {
                 onQueryChanged: overlay.truncate(cascade.index + 1)
                 onOpenRequested: (row, selectFirst) => overlay.openChild(cascade.index, row, selectFirst)
                 onRunRequested: row => overlay.run(row)
+                onToolRequested: row => overlay.runRequested(row)
                 onBackRequested: overlay.pop()
                 onCloseRequested: overlay.close()
                 onHovered: index => overlay.hover(cascade.index, index)

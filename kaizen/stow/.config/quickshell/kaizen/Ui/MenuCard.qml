@@ -10,7 +10,10 @@ Item {
 
     required property var shell
     // Shaped like QsMenuEntry, plus glyph, image, detail, keys and glyphSize,
-    // which grows the row to fit a larger glyph (emoji).
+    // which grows the row to fit a larger glyph (emoji). tools, { key, glyph,
+    // keys, action, arg, edits }, show as buttons on the current row and run
+    // by their keys without leaving the menu; one that edits turns the row's
+    // label into a field first.
     property var rows: []
     property string placeholder: "Filter…"
     // The keys that opened the menu, when a bind did.
@@ -30,6 +33,9 @@ Item {
 
     signal openRequested(var row, bool selectFirst)
     signal runRequested(var row)
+    // The row with its tool's action and arg, and value, the text an editing
+    // tool ended with.
+    signal toolRequested(var row)
     signal backRequested
     signal closeRequested
     signal hovered(int index)
@@ -48,6 +54,54 @@ Item {
     function clear() {
         input.text = "";
         prompting = false;
+        stopEdit();
+    }
+
+    // The key of the row whose label is a field, and the tool that made it one.
+    property string editing: ""
+    property var editTool: null
+
+    function runTool(row, tool) {
+        if (tool.edits) {
+            editTool = tool;
+            editing = row.key;
+        } else
+            toolRequested(Object.assign({}, row, {
+                action: tool.action,
+                arg: tool.arg
+            }));
+    }
+
+    // An unchanged or empty name runs nothing.
+    function finishEdit(row, text) {
+        const tool = editTool;
+        stopEdit();
+        focusSearch();
+        const value = text.trim();
+        if (tool && value && value !== row.text)
+            toolRequested(Object.assign({}, row, {
+                action: tool.action,
+                arg: tool.arg,
+                value: value
+            }));
+    }
+
+    function stopEdit() {
+        editing = "";
+        editTool = null;
+    }
+
+    // A key event as row keys spell it: Ctrl, Shift and Alt, then the key.
+    function chordOf(event) {
+        const named = {
+            [Qt.Key_Delete]: "Del",
+            [Qt.Key_Backspace]: "Backspace",
+            [Qt.Key_Return]: "Enter",
+            [Qt.Key_Enter]: "Enter"
+        };
+        const key = event.key >= Qt.Key_F1 && event.key <= Qt.Key_F12 ? "F" + (event.key - Qt.Key_F1 + 1) : named[event.key] ?? event.text.toUpperCase();
+        const modifiers = [[Qt.ControlModifier, "Ctrl"], [Qt.ShiftModifier, "Shift"], [Qt.AltModifier, "Alt"]];
+        return modifiers.filter(([flag]) => event.modifiers & flag).map(([, name]) => name).concat([key]).join("+");
     }
 
     // Set once an adds row ran without a query: the search row asks for one.
@@ -102,7 +156,10 @@ Item {
         const row = shownRows[current];
         const control = event.modifiers & Qt.ControlModifier;
         const empty = input.text.length === 0;
-        if (event.key === Qt.Key_Escape)
+        const tool = row && !row.isSeparator && row.enabled ? Model.toolFor(row, chordOf(event)) : null;
+        if (tool)
+            runTool(row, tool);
+        else if (event.key === Qt.Key_Escape)
             closeRequested();
         else if (event.key === Qt.Key_Down || control && event.key === Qt.Key_N)
             move(1);
@@ -144,7 +201,8 @@ Item {
         if (row.isSeparator)
             return 0;
         const keys = row.keys || [];
-        return 16 + fontSize + 12 + metrics.advanceWidth(row.text || "") + (row.detail ? 8 + metrics.advanceWidth(row.detail) : 0) + (keys.length ? 8 + capsWidth(keys) : 0) + (row.hasChildren ? 8 + metrics.advanceWidth("›") : 0);
+        const tools = (row.tools || []).reduce((sum, tool) => sum + 8 + fontSize + 4 + capsWidth(tool.keys || []), 0);
+        return 16 + fontSize + 12 + metrics.advanceWidth(row.text || "") + (row.detail ? 8 + metrics.advanceWidth(row.detail) : 0) + (keys.length ? 8 + capsWidth(keys) : 0) + (row.hasChildren ? 8 + metrics.advanceWidth("›") : 0) + tools;
     }
 
     function capsWidth(keys) {
@@ -248,6 +306,7 @@ Item {
             required property var modelData
             required property int index
             readonly property bool usable: !modelData.isSeparator && modelData.enabled
+            readonly property bool editing: card.editing !== "" && card.editing === modelData.key
 
             width: list.width
             height: card.heightOf(modelData)
@@ -263,11 +322,13 @@ Item {
                 color: card.shell.palette.dim
             }
 
+            // Over the row's MouseArea, so tools and the edit field take the pointer.
             Item {
                 visible: !row.modelData.isSeparator
                 anchors.fill: parent
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
+                z: 1
 
                 Item {
                     id: icon
@@ -319,12 +380,60 @@ Item {
                     fontSize: card.fontSize - 2
                 }
 
+                Row {
+                    id: tools
+                    anchors.right: keys.width > 0 ? keys.left : chevron.visible ? chevron.left : parent.right
+                    anchors.rightMargin: keys.width > 0 || chevron.visible ? 8 : 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.index === card.current && row.usable && !row.editing
+                    spacing: 8
+
+                    Repeater {
+                        model: row.modelData.tools || []
+
+                        Row {
+                            id: tool
+
+                            required property var modelData
+
+                            spacing: 4
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: toolArea.containsMouse ? card.shell.palette.fg : card.shell.palette.off
+                                font.family: Fonts.mono
+                                font.pixelSize: card.fontSize
+                                text: tool.modelData.glyph
+
+                                MouseArea {
+                                    id: toolArea
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    hoverEnabled: true
+                                    onClicked: card.runTool(row.modelData, tool.modelData)
+                                }
+                            }
+
+                            Keycaps {
+                                anchors.verticalCenter: parent.verticalCenter
+                                shell: card.shell
+                                keys: tool.modelData.keys || []
+                                fontSize: card.fontSize - 2
+                            }
+                        }
+                    }
+                }
+
+                // Rows whose tools show stop short of them.
+                readonly property real labelEnd: tools.visible && tools.width > 0 ? tools.x - 8 : keys.width > 0 ? keys.x - 8 : keys.x
+
                 Text {
                     id: label
                     anchors.left: icon.right
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, keys.x - x - (keys.width > 0 ? 8 : 0))
+                    visible: !row.editing
+                    width: Math.min(implicitWidth, parent.labelEnd - x)
                     color: row.usable ? card.shell.palette.fg : card.shell.palette.off
                     font.family: Fonts.mono
                     font.pixelSize: card.fontSize
@@ -333,13 +442,66 @@ Item {
                     elide: Text.ElideRight
                 }
 
+                // Takes the keyboard from the search field until Enter or Esc.
+                Rectangle {
+                    anchors.left: icon.right
+                    anchors.leftMargin: 6
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: parent.height - 6
+                    visible: row.editing
+                    radius: 4
+                    color: "transparent"
+                    border.width: 1
+                    border.color: card.shell.palette.fg
+
+                    TextInput {
+                        id: field
+                        anchors.fill: parent
+                        anchors.leftMargin: 4
+                        anchors.rightMargin: 4
+                        verticalAlignment: TextInput.AlignVCenter
+                        clip: true
+                        color: card.shell.palette.fg
+                        selectionColor: card.shell.palette.dim
+                        selectedTextColor: card.shell.palette.fg
+                        font.family: Fonts.mono
+                        font.pixelSize: card.fontSize
+
+                        function begin() {
+                            text = row.modelData.text || "";
+                            selectAll();
+                            forceActiveFocus();
+                        }
+
+                        Component.onCompleted: if (row.editing)
+                            begin()
+                        onVisibleChanged: if (visible)
+                            begin()
+                        // Focus moved within the window (the menu closing) drops the edit;
+                        // another window taking it keeps it.
+                        onFocusChanged: if (!focus && row.editing)
+                            card.stopEdit()
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                card.finishEdit(row.modelData, text);
+                            else if (event.key === Qt.Key_Escape) {
+                                card.stopEdit();
+                                card.focusSearch();
+                            } else if (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down && event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+                                return;
+                            event.accepted = true;
+                        }
+                    }
+                }
+
                 Text {
                     anchors.left: label.right
                     anchors.leftMargin: 8
-                    anchors.right: keys.left
-                    anchors.rightMargin: keys.width > 0 ? 8 : 0
+                    anchors.right: tools.visible && tools.width > 0 ? tools.left : keys.left
+                    anchors.rightMargin: keys.width > 0 || tools.visible && tools.width > 0 ? 8 : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: text !== ""
+                    visible: text !== "" && !row.editing
                     color: card.shell.palette.off
                     font.family: Fonts.mono
                     font.pixelSize: card.fontSize

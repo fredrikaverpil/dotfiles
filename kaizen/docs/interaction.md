@@ -43,6 +43,12 @@ a tray item's D-Bus menu, or an application's actions.
   label, optional detail (such as a deeper match's path or a timezone offset),
   shortcut keycap, and `›` if it opens a submenu. Check and radio rows show
   their state in the icon.
+- **Row tools:** A row can carry tools that edit the item it stands for, such
+  as renaming or removing it. They show as icons with their keycaps on the
+  selected row only, and run by click or by their keys without closing the
+  menu. A rename tool turns the label into a field with the name selected:
+  `Enter` saves, `Esc` cancels. Use `F2` to rename and `Shift+Del` to remove,
+  the keys file managers and browsers use.
 - **Separators and visibility:** Separators group rows and disappear while
   filtering. Disabled rows remain visible in `off` and are skipped by keyboard
   navigation. Rows for features unsupported by the active compositor are

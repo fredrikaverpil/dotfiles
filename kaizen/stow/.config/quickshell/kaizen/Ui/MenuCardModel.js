@@ -20,6 +20,14 @@ function step(rows, current, steps) {
   return index;
 }
 
+// The tool of row whose keys spell chord ("F2", "Shift+Del"), or null.
+function toolFor(row, chord) {
+  return (
+    (row.tools || []).find((tool) => (tool.keys || []).join("+") === chord) ||
+    null
+  );
+}
+
 // Hyphens and case are ignored, so "wifi" finds "Wi-Fi".
 function matches(row, query) {
   const searchable = (text) =>
