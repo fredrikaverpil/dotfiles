@@ -62,6 +62,17 @@ function cancelled(state) {
   return reset(state);
 }
 
+// Retries a second apart, a minute in all.
+var restoreAttempts = 60;
+
+// The compositor ended the lock. A restore is retried until it turns secure:
+// niri refuses it while a crashed shell's connection lingers (its core dump).
+function ended(state, restoring, attempts) {
+  if (restoring && attempts < restoreAttempts)
+    return { retry: true, state: state };
+  return { retry: false, state: cancelled(state) };
+}
+
 function shouldBlank(state) {
   return !!(state.lockRequested && !state.authenticating);
 }

@@ -80,9 +80,18 @@ TestCase {
 
     function test_lock_ended_by_the_compositor_before_a_restore_is_secure() {
         const restored = Lock.begin(unlocked, true, false).state;
-        // BUG: a refused restore should stay requested and retry: the
-        // compositor refuses while the crashed shell's connection lingers.
-        compare(Lock.cancelled(restored), unlocked);
+        compare(Lock.ended(restored, true, 0), {
+            retry: true,
+            state: restored
+        });
+        compare(Lock.ended(restored, true, Lock.restoreAttempts), {
+            retry: false,
+            state: unlocked
+        });
+        compare(Lock.ended(restored, false, 0), {
+            retry: false,
+            state: unlocked
+        });
     }
 
     function test_dpms_commands_run_only_for_a_real_state_transition() {

@@ -24,6 +24,8 @@ Item {
     property int failedAttempts: 0
     property bool blanked: false
     property bool restorePending: false
+    property bool restoring: false
+    property int restoreRetries: 0
     property bool capsLock: false
     property bool capsLockStale: false
 
@@ -88,7 +90,21 @@ Item {
         if (!restorePending || !passwordPamConfigured || !Ui.Compositor.replacesDeadLock)
             return;
         restorePending = false;
+        restoring = true;
+        restoreRetries = 0;
         beginLock();
+    }
+
+    function lockEnded() {
+        var next = Model.ended(authState(), restoring, restoreRetries);
+        if (next.retry) {
+            restoreTimer.restart();
+            return;
+        }
+        if (restoring)
+            console.warn("lock: compositor refused the restored lock; screen stays locked without a lock surface");
+        restoring = false;
+        applyAuthState(next.state);
     }
 
     onLockRequestedChanged: stateFile.setText(JSON.stringify({
@@ -161,7 +177,11 @@ Item {
 
         onLockStateChanged: {
             if (!locked && root.lockRequested)
-                root.applyAuthState(Model.cancelled(root.authState()));
+                root.lockEnded();
+        }
+        onSecureStateChanged: {
+            if (secure)
+                root.restoring = false;
         }
 
         WlSessionLockSurface {
@@ -213,6 +233,17 @@ Item {
         interval: 300000
         repeat: false
         onTriggered: root.blank()
+    }
+
+    // Retries outside the compositor's finished event.
+    Timer {
+        id: restoreTimer
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            root.restoreRetries++;
+            sessionLock.locked = true;
+        }
     }
 
     Process {
