@@ -134,7 +134,8 @@ TestCase {
             effort: "high",
             tagFilter: "",
             projectFilter: [],
-            projects: []
+            projects: [],
+            remembered: []
         }, fields);
     }
 
@@ -754,7 +755,8 @@ TestCase {
             {
                 tag: "tagged with a project",
                 state: actionState({
-                    tags: tags
+                    tags: tags,
+                    remembered: ["p-dev"]
                 }),
                 draft: {
                     id: "a",
@@ -770,7 +772,25 @@ TestCase {
                         glyph: Format.icons.filter,
                         detail: "p-prod",
                         hasChildren: true,
-                        children: [check("projects.p-dev", "p-dev", false, "project", "p-dev"), check("projects.p-prod", "p-prod", true, "project", "p-prod"), add]
+                        children: [Object.assign(check("projects.p-dev", "p-dev", false, "project", "p-dev"), {
+                                tools: [
+                                    {
+                                        key: "rename",
+                                        glyph: Format.icons.draft,
+                                        keys: ["F2"],
+                                        action: "renameProject",
+                                        arg: "p-dev",
+                                        edits: true
+                                    },
+                                    {
+                                        key: "remove",
+                                        glyph: Format.icons.trash,
+                                        keys: ["Shift", "Del"],
+                                        action: "removeProject",
+                                        arg: "p-dev"
+                                    }
+                                ]
+                            }), check("projects.p-prod", "p-prod", true, "project", "p-prod"), add]
                     }), check("anyProject", "Any project", true, "anyProject", ""), tagMenu("prod")].concat(fields))
             },
             {

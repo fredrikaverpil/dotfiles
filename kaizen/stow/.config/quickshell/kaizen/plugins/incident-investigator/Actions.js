@@ -6,8 +6,8 @@
 //
 // state: all (every investigation), listed (those the list shows), picked
 // (the picked ones), clearable (a count), clearLabel, tags, tagCounts (every investigation's,
-// by tag name, "" for all), model, effort, tagFilter, projectFilter and
-// projects (those the list names).
+// by tag name, "" for all), model, effort, tagFilter, projectFilter,
+// projects (those the list names) and remembered (projects.json's).
 
 var separator = { isSeparator: true, enabled: true }
 
@@ -174,15 +174,25 @@ function listRows(state) {
   return rows
 }
 
+// A remembered project's row tools; renaming runs with the new name as value.
+function projectTools(project) {
+  return [
+    { key: "rename", glyph: Format.icons.draft, keys: ["F2"], action: "renameProject", arg: project, edits: true },
+    { key: "remove", glyph: Format.icons.trash, keys: ["Shift", "Del"], action: "removeProject", arg: project }
+  ]
+}
+
 // The shown draft's form. draft: id, tag, projects and anyProject as the form
 // holds them, choices, every project it can pick, and combined, the ids it was
-// drafted from. Projects › adds what is typed in it.
+// drafted from. Projects › adds what is typed in it; a remembered project's
+// row renames or removes it.
 function draftRows(state, draft) {
   var rows = [
     row({ key: "run", text: "Run", glyph: Format.icons.play, keys: ["Ctrl", "Enter"], action: "run" }),
     row({ key: "discard", text: "Discard", glyph: Format.icons.trash, action: "discard" }),
     submenu({ key: "projects", text: "Projects", glyph: Format.icons.filter, detail: draft.projects.join(", ") }, draft.choices.map(function(project) {
-      return check("projects." + project, project, draft.projects.indexOf(project) >= 0, "project", project)
+      var picked = check("projects." + project, project, draft.projects.indexOf(project) >= 0, "project", project)
+      return state.remembered.indexOf(project) >= 0 ? Object.assign(picked, { tools: projectTools(project) }) : picked
     }).concat([row({ key: "projects.add", text: "Add a project…", glyph: Format.icons.plus, adds: true, action: "project" })])),
     check("anyProject", "Any project", draft.anyProject, "anyProject", "")
   ]

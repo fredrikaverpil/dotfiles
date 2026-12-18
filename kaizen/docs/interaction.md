@@ -210,9 +210,11 @@ draft notes or follow-up input; `Esc` returns focus to the row.
 - A draft's composer shows **Tag**, **Projects**, **Any project**, **Model**,
   and **Effort** chips below the notes field and submits on `Ctrl+Enter`;
   typing in **Projects ›** (or picking **Add a project…** first) lets you add
-  a new project, and **Any project** lets the run query any GCP project. The
-  follow-up bar shows **Model** and **Effort** (selecting the defaults for the
-  next run via `settings`), and the conversation header shows **Tag**.
+  a new project, and **Any project** lets the run query any GCP project. Its
+  remembered projects have row tools to rename (`F2`) and remove (`Shift+Del`)
+  them. The follow-up bar shows **Model** and **Effort** (selecting the
+  defaults for the next run via `settings`), and the conversation header shows
+  **Tag**.
 - Combined investigations list their source investigations as buttons under
   **Combined from** (and under **Combined from ›** in the palette), each
   jumping to its source row. Selecting a combined investigation highlights its

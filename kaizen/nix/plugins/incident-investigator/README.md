@@ -95,7 +95,7 @@ flowchart LR
   bar["bar indicator: click / Open"] --> window
   bar -->|New investigation: investigate draft| daemon
   daemon -->|kaizen ipc call reveal| window
-  window -->|investigate start, followup,<br>cancel, delete, edit, draft, settings| daemon
+  window -->|investigate start, followup, cancel,<br>delete, edit, draft, settings, projects| daemon
   window -->|investigate combine, branch| daemon
   daemon -->|claude -p, instructions| claude["Claude Code"]
   claude -->|read-only gcloud, bq| gcp[(GCP logs, alerts,<br>services, incidents)]
@@ -133,6 +133,11 @@ flowchart LR
   show **Tag**, **Projects**, **Any project**, **Model**, and **Effort** under
   the notes field. To add a new project, type its ID in **Projects ›** (or pick
   **Add a project…** first, which focuses the filter field) and press `Enter`.
+- **Projects:** **Projects ›** offers the projects in `projects.json`, which
+  each run's projects join at the front. On the selected one, the pencil
+  (`F2`) renames it in place and the trash (`Shift+Del`) removes it
+  (`projects`); the draft's own pick follows. Investigations keep the projects
+  they name, so the list's **Filter ›** still offers those.
 - **Any project:** By default a run is told to investigate the projects the
   draft names, and it needs at least one. Checking **Any project** (also in
   the palette, `edit -any-project`) lets a draft start with no projects, tells

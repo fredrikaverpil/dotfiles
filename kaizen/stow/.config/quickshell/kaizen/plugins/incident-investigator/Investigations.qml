@@ -197,7 +197,8 @@ Column {
             effort: effort,
             tagFilter: tagFilter,
             projectFilter: projectFilter,
-            projects: listedProjects
+            projects: listedProjects,
+            remembered: projects
         })
 
     // The window's palette scope.
@@ -295,6 +296,15 @@ Column {
             tagFilter = arg;
         else if (action === "filterProject")
             toggleProject(arg);
+        else if (action === "renameProject") {
+            run(["projects", "rename", arg, row.value]);
+            if (form && form.projects.includes(arg))
+                form.projects = form.projects.map(project => project === arg ? row.value : project);
+        } else if (action === "removeProject") {
+            run(["projects", "remove", arg]);
+            if (form && form.projects.includes(arg))
+                form.toggle(arg);
+        }
     }
 
     // Selects an investigation and focuses its row, clearing the filters that hide it.
