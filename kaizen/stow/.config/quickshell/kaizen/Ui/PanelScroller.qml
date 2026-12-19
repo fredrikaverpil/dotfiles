@@ -12,7 +12,7 @@ Item {
     // What the screen leaves at the text scale, less the view's other items, their spacing and the card's padding.
     // Sums the siblings, not the view's height, which holds this one's.
     property real maxHeight: {
-        const view = scroller.parent;
+        const view = scroller.parent as Column;
         if (!view)
             return 0;
         let rest = 2 * Space.cardPadding;
