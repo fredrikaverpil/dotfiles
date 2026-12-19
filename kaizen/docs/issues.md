@@ -10,15 +10,16 @@ patches, overrides, or `TODO`s.
 
 ## Checking status
 
+The `kaizen-update` skill's `issues-status` script runs these checks for every
+entry.
+
 - **Merged vs. released:** A merged commit is still unreleased until a release
-  tag contains it. Check with `git tag --contains SHA` in the local clone under
-  `~/code/public/`.
-- **Quickshell:** Compare the pinned version (`qs --version`) against
-  `gh release list -R quickshell-mirror/quickshell`, and check commits on
-  `master` since the pin with `git log --oneline v<pin>..origin/master` in
-  `~/code/public/github.com/quickshell-mirror/quickshell` after fetching.
-  Because hosts receive Quickshell through nixpkgs, also verify
-  `nix eval --raw .#nixosConfigurations.<host>.pkgs.quickshell.version`.
+  tag contains it. `gh api repos/OWNER/REPO/compare/SHA...TAG --jq .status`
+  returns `ahead` or `identical` when `TAG` contains `SHA`.
+- **Pinned version:** Hosts receive Quickshell and other upstream packages
+  through nixpkgs, so a release reaches them only once the pin includes it:
+  compare `nix eval --raw .#nixosConfigurations.<host>.pkgs.quickshell.version`
+  against `gh release list -R quickshell-mirror/quickshell`.
 - **nixpkgs:** A merged PR or commit reaches hosts only once the flake pin
   includes it. `gh api repos/NixOS/nixpkgs/compare/SHA...REV --jq .status`
   returns `ahead` or `identical` when `REV` (a branch or commit in
