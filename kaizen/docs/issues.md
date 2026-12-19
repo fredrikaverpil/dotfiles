@@ -132,13 +132,16 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   [`nix/shared/overlays/default.nix`](../../nix/shared/overlays/default.nix);
   see [`README.md`](../README.md) › Session for details.
 - **Upstream:**
-  [electron#39789](https://github.com/electron/electron/issues/39789) (closed as
-  completed 2026-02-15);
+  [electron#39789](https://github.com/electron/electron/issues/39789), fixed by
+  [electron#49054](https://github.com/electron/electron/pull/49054), which adds
+  async `safeStorage` functions that each app must adopt;
   [vscode#285777](https://github.com/microsoft/vscode/issues/285777) (closed as
   not planned);
-  [vscode#187338](https://github.com/microsoft/vscode/issues/187338) (open).
-- **Status:** open. It is unverified whether the Electron fix detects niri and
-  umbriel, or which wrapped apps ship it.
+  [vscode#187338](https://github.com/microsoft/vscode/issues/187338), fixed by
+  [vscode#353555](https://github.com/microsoft/vscode/pull/353555) for 1.152.0.
+- **Status:** open. VS Code's fix detects the keyring on i3 in Insiders 1.152.0
+  but is not in a stable release yet. It is unverified whether the async API
+  detects niri and umbriel, or which wrapped apps adopt it.
 - **Drop when:** evaluate per app, and never drop the flag casually—an app that
   encrypted secrets using the keyring will be locked out of them without it.
 
