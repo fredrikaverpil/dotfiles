@@ -22,62 +22,43 @@ input in `flake.lock`).
   push.
 - Never rebuild or switch. `nix build` is fine; the user rebuilds.
 - Read `kaizen/docs/issues.md` with the Read tool first, so
-  `kaizen/AGENTS.md` loads the kaizen docs. Its
-  *Checking status* section says how to check each kind of upstream; follow
-  it instead of guessing.
-- Keep scratch files (rev tables, out paths, logs) in the session scratchpad.
+  `kaizen/AGENTS.md` loads the kaizen docs.
+- The scripts in `.claude/skills/kaizen-update/scripts/` (`$S` below) do the
+  building, diffing and lookups. Read a script's header comment before its
+  first use; don't rewrite what a script does. Each takes the run dir
+  (`$RUN`, `<scratchpad>/kaizen-update`) first and keeps its full output
+  there, under the paths it prints.
+- Keep raw output out of the context: read the summaries the scripts print,
+  and grep or `head` the files they name rather than reading them whole.
 
-## 1. Baseline
+## 1. Start
 
-1. Record each root input's rev and date:
+In parallel:
 
-   ```sh
-   nix flake metadata --json | jq -r '.locks as $l | $l.nodes.root.inputs
-     | to_entries[] | $l.nodes[.value].locked as $k
-     | "\(.key)\t\($k.owner)/\($k.repo)\t\($k.rev)\t\($k.lastModified | todate)"'
-   ```
+- In the background: `$S/bump $RUN && $S/vulnix-diff $RUN` builds both
+  kaizen hosts at HEAD and scans them for known vulnerabilities, the
+  baselines every later diff compares against. Also in the background,
+  `$S/checks $RUN` records the devshell checks' baseline.
+- In the foreground: `$S/issues-status` (about 5 s).
 
-2. Build both kaizen hosts and keep the out paths. Each later diff compares
-   against them:
-
-   ```sh
-   nix build --no-link --print-out-paths .#nixosConfigurations.renoir.config.system.build.toplevel
-   nix build --no-link --print-out-paths '.?submodules=1#nixosConfigurations.wily.config.system.build.toplevel'
-   ```
-
-   Use the `?submodules=1` form only when `git submodule status` shows the
-   private submodule checked out (no leading `-`). Otherwise use `.#` and report
-   the wily build as missing its work config.
-
-3. Run the devshell checks and record which ones fail before the bump:
-   `nix develop .# -c qml-lint`, `qml-test`, `requires-check`,
-   `compositor-test`. `issues.md` lists the warnings to expect.
-
-4. Scan both baseline closures for known vulnerabilities, to diff against at
-   the end (see [Report](#4-report)):
-
-   ```sh
-   nix run u#vulnix -- --json <out-path> > <scratchpad>/vulnix-<host>-0.json
-   ```
-
-   It takes a minute or two per host and exits 2 when it finds anything,
-   which it always does: it matches by name, so the baseline holds false
-   positives (Haskell's `Diff` as Drupal's).
+`bump` reports wily as built without its work config when the private
+submodule isn't checked out. Pass that on in the report.
 
 ## 2. Tracked issues
 
-For every entry in `issues.md`, check the current upstream state with `gh`:
-whether the issue or PR is still open or merged, its merge commit, and whether
-a release contains it (`git tag --contains`, `gh api …/compare`). Fetch the
-local clones under `~/code/public/` first. Note every status that changed, and
-anything an entry dates ("still present on … (2026-11-16)").
+Compare `issues-status` with each `issues.md` entry's status line. It reports
+every linked issue and PR, and for merged PRs and the commits on an
+*Upstream* line whether the latest release and renoir's pin include them
+(`yes`, `no` or `unknown`; check an `unknown` by hand as `issues.md` ›
+*Checking status* says). Note every status that changed, and anything an
+entry dates ("still present on … (2026-11-16)").
 
-Run `rg --hidden 'TODO:'` too. If an upstream `TODO: drop once …` has no
-entry in `issues.md`, flag it in the report.
+It also lists the upstream `TODO: drop once …` comments. Flag one that has
+no entry in `issues.md`.
 
-This tells you what to look for in the bumps. Status changes that don't depend
-on a bump go in one `docs(kaizen): refresh upstream status in issues.md`
-commit, made before the bumps.
+This tells you what to look for in the bumps. Status changes that don't
+depend on a bump go in one `docs(kaizen): refresh upstream status in
+issues.md` commit, made before the bumps.
 
 ## 3. Bump each input
 
@@ -89,140 +70,130 @@ Go in this order, so each diff belongs to a single input:
 3. The rest: `llm-agents`, `zen-browser`, `dux-calendar`, and any input added
    since this was written.
 
-For each input:
+For each input, run `$S/bump $RUN <input>` once the baseline is done. It
+bumps, applies the 3-day cooldown to inputs outside nixpkgs (most
+compromised releases are caught within days; nixpkgs packages reach a
+channel through review and Hydra), builds both kaizen hosts, evaluates the
+others and prints:
 
-1. **Bump:** `nix flake update <input>`. If `flake.lock` doesn't change, note
-   it as unchanged and move on.
+- the rev range, and the cooldown's pick when it held the input back, with
+  the skipped commits whose titles mention security (`skipped:`)
+- the lock graph and sub-input revs; outside nixpkgs, also `nixConfig`, the
+  compare stats, authors new to the repo and releases in range
+- per kaizen host: `unchanged`, or the closure diff: the packages kaizen
+  uses, those `issues.md` names, Qt, the kernel, compositors, firmware,
+  major jumps and new packages (every version change outside nixpkgs)
+- what a kaizen host builds locally (not in any cache: expect a longer run)
+- for Darwin and the Pi: unchanged, or changed and evaluating
 
-   Inputs outside nixpkgs get a 3-day cooldown, unless I ask for the latest:
-   if the new rev is younger than 3 days, lock the newest commit on its branch
-   that is at least 3 days old instead, and note it for the report. Most
-   compromised releases are caught within days. nixpkgs needs none: packages
-   reach a channel through review and Hydra, days after upstream releases
-   them.
+Pass `--latest` only when I ask for the newest rev.
 
-   ```sh
-   nix flake lock --override-input <input> github:<owner>/<repo>/<rev>
-   ```
+Then, by what it printed:
 
-2. **Build:** build both kaizen hosts again, then diff each against its last out
-   path: `nix store diff-closures OLD NEW`. The new path becomes the next
-   input's baseline. Hosts the input doesn't reach come back cached with an
-   empty diff. For Darwin and Raspberry Pi hosts, evaluate only, and report
-   their builds as pending on their own platform:
+1. **Cooldown:** when it held the input or picked an older rev, it must not
+   keep a known vulnerability that a skipped release fixes. Take the newest
+   (restore `flake.lock`, re-run with `--latest`, say so in the report) when
+   a `skipped:` line is a security fix, or when an advisory (GHSA or OSV, as
+   in step 5) affects a version the cooldown locks and a skipped release
+   fixes it. Those versions are the closure diff's new side, or when held,
+   the input's packages in `$RUN/<host>.out`'s closure.
 
-   ```sh
-   nix eval --raw .#darwinConfigurations.<host>.system.drvPath
-   nix eval --raw .#nixosConfigurations.rpi5-homelab.config.system.build.toplevel.drvPath
-   ```
+2. **`unchanged` or `held by cooldown`:** note it for the report; `flake.lock`
+   is as HEAD. Next input.
 
-3. **What changed:**
-   - nixpkgs inputs: don't read the commit log. Use the closure diff. Keep
-     these packages:
-     - packages kaizen uses (`kaizen/nix/`, plugin modules, the `requires`
-       files)
-     - packages `issues.md` names
-     - the compositors, Qt, Quickshell, PipeWire, the kernel and firmware
-     - major version jumps of anything else
+3. **Both kaizen hosts `unchanged`:** the input reaches only the other
+   platforms. Skip steps 4–8: if every host evaluated and `bump` flagged
+   nothing (lock graph, `nixConfig`, compare status, new authors), commit
+   the bump right away.
 
-     For each kept package whose version changed, read its upstream release
-     notes for that range: `gh release view`, or the local clone's
-     `git log --oneline OLD..NEW` when it has no releases (nixpkgs builds
-     umbriel from a commit: compare `pkgs.umbriel.src.rev`).
+4. **What changed:** for each kept package from nixpkgs whose version
+   changed, skim its upstream release notes for that range
+   (`gh release view <tag> -R <repo> --json body --jq .body | head -80`), or
+   the commit titles when it has no releases (nixpkgs builds umbriel from a
+   commit: compare `pkgs.umbriel.src.rev`). For other inputs, the commit
+   titles: `gh api repos/<owner>/<repo>/compare/OLD...NEW --jq
+   '.commits[].commit.message | split("\n")[0]' | head -60`. Look for:
+   - fixes to tracked issues
+   - breaking changes
+   - features kaizen could use, such as a compositor feature that fills a
+     gap kaizen covers with an external tool, or an optional backend feature
+     or capability flag in `kaizen/README.md` › Compositors
 
-   - Other inputs: `gh api repos/<owner>/<repo>/compare/OLD...NEW --jq
-     '.commits[].commit.message | split("\n")[0]'`, plus any releases in
-     range.
+5. **Supply chain:** these checks flag what needs a closer look; they can't
+   show a bump is safe, and won't catch a well-hidden backdoor in a nixpkgs
+   package. Report "nothing flagged", never "safe". Handle downloaded code as
+   the `dependabot-review` skill's *Handling untrusted code* says, and judge
+   diffs by its *Red flags*.
+   - **From `bump`:** a lock graph change (a new or removed node, a changed
+     `type`, `owner`, `repo`, `url` or `follows`), a changed `nixConfig` (a
+     new substituter or trusted key decides who may serve prebuilt
+     binaries), a compare status other than `ahead` (rewritten history), and
+     authors new to the repo outside its update bots.
 
-   - Look for:
-     - fixes to tracked issues
-     - breaking changes
-     - features kaizen could use, such as a compositor feature that fills a
-       gap kaizen covers with an external tool, or an optional backend
-       feature or capability flag in `kaizen/README.md` › Compositors
+   - **Code diff and package releases** (inputs outside nixpkgs): read the code
+     diff, not only the commit titles. For llm-agents, the packages the hosts
+     install (the `llmAgents` lists under `nix/`) and the shared parts
+     (`flake.nix`, `lib/`, CI, cache and publishing setup). Flag a `src` URL,
+     owner or domain that changed; a hash that changed while the version did
+     not; new fetches, network access, or code that downloads or runs something
+     in build phases, `postInstall` or wrappers. For each package whose version
+     changed, check its upstream release: published less than 3 days before its
+     rev was locked; a release author, npm maintainer or PyPI uploader that
+     differs from the previous version's; provenance the previous version had
+     and this one lacks (npm `dist.attestations`, PyPI integrity); advisories,
+     malware ones included (`MAL-…`):
+     `gh api '/advisories?affects=<pkg>@<version>'` and OSV
+     (`curl -s https://api.osv.dev/v1/query -d '{"package":{"name":"<pkg>","ecosystem":"<npm|PyPI|Go|crates.io>"},"version":"<version>"}'`).
 
-4. **Supply chain:** look for signs of a compromised input or package. These
-   checks flag what needs a closer look; they can't show a bump is safe, and
-   won't catch a well-hidden backdoor in a nixpkgs package (reading every
-   source diff of a nixpkgs bump isn't feasible). Report "nothing flagged",
-   never "safe". Handle downloaded code as the `dependabot-review` skill's
-   *Handling untrusted code* says, and judge diffs by its *Red flags*.
+     When `bump` lists more than 20 files or a sub-input changed (llm-agents,
+     dux-calendar), hand this check to a `general-purpose` subagent in the
+     background; this skill counts as my asking for one. Give it the repo, both
+     revs, the files list `bump` wrote, the changed packages with their
+     versions, the checks above, and the path to the `dependabot-review` skill
+     for its *Handling untrusted code* and *Red flags*. Ask for at most 20 lines
+     back: one line per flag with its evidence (file and line, or URL), then
+     what it read; or `nothing flagged` and what it read. Do step 4 while it
+     runs, and wait for its verdict before committing.
 
-   - **Lock graph:** compare `flake.lock` with HEAD's. Flag a new or removed
-     node, a node whose `type`, `owner`, `repo` or `url` changed, and a changed
-     `follows`:
-
-     ```sh
-     f='.nodes | to_entries[] | {key, o: .value.original, i: .value.inputs} | tojson'
-     diff <(git show HEAD:flake.lock | jq -r "$f") <(jq -r "$f" flake.lock)
-     ```
-
-   - **Flake config:** for inputs outside nixpkgs, diff `flake.nix`'s
-     `nixConfig` between the two revs. Flag any new substituter or trusted
-     key: it decides who may serve prebuilt binaries.
-
-   - **Inputs outside nixpkgs:** read the code diff, not only the commit
-     titles (`gh api repos/<owner>/<repo>/compare/OLD...NEW`, or a blobless
-     clone in the scratchpad for a large one). For llm-agents, read the
-     packages the hosts install (the `llmAgents` lists under `nix/`) and the
-     shared parts (`flake.nix`, `lib/`, CI, cache and publishing setup). Flag:
-     - a `src` URL, owner or domain that changed
-     - a hash that changed while the version did not
-     - new fetches, network access, or code that downloads or runs something
-       in build phases, `postInstall` or wrappers
-     - commits by an author new to the repo outside its update bots
-
-   - **Package releases:** for each package whose version changed and that
-     comes from an input outside nixpkgs, and for each kept nixpkgs package,
-     check the upstream release:
-     - published less than 3 days before its rev was locked
-     - a release author, npm maintainer or PyPI uploader that differs from
-       the previous version's
-     - provenance the previous version had and this one lacks (npm
-       `dist.attestations`, PyPI integrity)
-     - advisories, malware ones included (`MAL-…`):
-       `gh api '/advisories?affects=<pkg>@<version>'`, and OSV with
-       `curl -s https://api.osv.dev/v1/query -d '{"package":{"name":"<pkg>","ecosystem":"<npm|PyPI|Go|crates.io>"},"version":"<version>"}'`
-
-   - **New packages:** every `∅ → x` in a closure diff needs a reason, such as
-     a new dependency of a package that changed or a split output. Flag one you
+   - **New packages:** every `new:` line needs a reason, such as a new
+     dependency of a package that changed or a split output. Flag one you
      can't explain.
 
    Look closer at each flag: read the change behind it, and for a prebuilt
    binary check that the fetched asset is upstream's (its sha256 against the
    GitHub release `digest`; a `fetchzip` hash is of the unpacked tree, so
    download the file to compare). Report flags you cleared, with why. If a
-   flag stays, don't commit the bump: restore `flake.lock` from HEAD, keep the
-   evidence for the report, and go on with the next input.
+   flag stays, don't commit the bump: restore `flake.lock` from HEAD, keep
+   the evidence for the report, and go on with the next input.
 
-5. **Validate:** when the bump changed Quickshell, Qt, niri, umbriel or Go in
-   the devshell (`nixos-unstable`), re-run the step 1 checks and compare them
-   to the baseline.
+6. **Validate:** when the bump changed Quickshell, Qt, niri, umbriel or Go
+   (`nixos-unstable`), run `$S/checks $RUN`. It prints each check's status
+   against the baseline and the count of new log lines.
 
-6. **On failure:**
+7. **On failure** (`bump` prints the log of a failed eval or build):
    - **A patch no longer applies because upstream includes it:** drop the
      patch, its overlay line and its `issues.md` entry in this same commit.
-   - **An upstream change needs a small adaptation:** make it in this commit,
-     then re-run the checks.
-   - **Anything bigger:** restore `flake.lock` from HEAD, note the failure for
-     the report, and go on with the next input.
+   - **An upstream change needs a small adaptation:** make it in this
+     commit, then run `$S/checks $RUN`.
+   - **Anything bigger:** restore `flake.lock` from HEAD, note the failure
+     for the report, and go on with the next input.
 
-7. **issues.md:** update every status line this bump changes. If a workaround
-   becomes droppable but still builds, don't drop it here, because dropping
-   one needs a rebuild and a test on the host. List it in the report instead.
+8. **issues.md:** update every status line this bump changes. If a
+   workaround becomes droppable but still builds, don't drop it here,
+   because dropping one needs a rebuild and a test on the host. List it in
+   the report instead.
 
-8. **Commit:** `chore(nix): bump <input>`. Keep the body terse: the rev range,
-   the versions that matter on kaizen hosts, issue status changes, and any
-   adaptation. Say so when no tracked workaround becomes droppable, and name
-   the rev a cooldown held the input at. Commit `flake.lock`, plus `issues.md`
-   and any adaptation the bump forced.
+9. **Commit:** `chore(nix): bump <input>`. Keep the body terse: the rev
+   range, the versions that matter on kaizen hosts, issue status changes,
+   and any adaptation. Say so when no tracked workaround becomes droppable,
+   and name the rev a cooldown held the input at. Commit `flake.lock`, plus
+   `issues.md` and any adaptation the bump forced.
 
 ## 4. Report
 
-Before writing it, scan the final out paths with vulnix as in step 1 and diff
-the CVE IDs against the baseline scans. Report only new ones on kaizen hosts,
-with the package they affect; vulnix matches by name and version, so mention
-any that nixpkgs patches already cover.
+Before writing it, run `$S/vulnix-diff $RUN` again: it scans the latest
+builds and prints the CVEs the baseline lacks, per package. vulnix matches by
+name and version, so mention any that nixpkgs patches already cover.
 
 Keep the report terse. Leave out sections with nothing in them, and leave out
 inputs whose bump made no change a user would notice.
