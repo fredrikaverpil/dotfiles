@@ -70,23 +70,25 @@ Status values: `open`, `merged (unreleased)`, `released (drop the workaround)`,
 
 ### Placeholder types in the qmltypes on Qt 6.12
 
-- **Symptom:** `qml-lint` and `qmlls` emit 7 warnings:
+- **Symptom:** `qml-lint` and `qmlls` emit
   `Member "values" not found on type "UntypedObjectModel"` and
   `Could not find property` on `margins.*`. Each Quickshell module's
   `.qmltypes` declares core types it depends on as empty opaque placeholders,
   which `qmllint` mistakes for the real types. Those errors also mask later
-  warnings in the same function, so upgrading may surface new warnings in
-  kaizen's QML.
-- **Workaround:** None; `qml-lint` fails on these 7 warnings until the next
-  release (a v0.3.2 build with `2b4501a` applied lints clean). We intentionally
-  do not patch it in the devshell because the devshell pulls Quickshell's
-  metadata from the binary cache; patching would invalidate the cache and break
-  the macOS devshell, which cannot build Quickshell locally.
+  warnings in the same function.
+- **Workaround:** the devshell in
+  [`nix/devshells.nix`](../../nix/devshells.nix) points `QML_IMPORT_PATH` at a
+  copy of Quickshell's metadata that
+  [`quickshell-qmltypes.py`](../nix/quickshell-qmltypes.py) strips of every
+  placeholder that another module defines for real. The copy is text only, so
+  Quickshell still comes from the binary cache, and the macOS devshell, which
+  cannot build Quickshell, still works.
 - **Upstream:** `2b4501a` ("build: expose dependency metatypes in light dep")
   on `master`; no issue filed.
-- **Status:** merged (unreleased).
-- **Drop when:** the pinned Quickshell includes `2b4501a` and `qml-lint` passes
-  clean.
+- **Status:** merged (unreleased); latest release is v0.3.2.
+- **Drop when:** the pinned Quickshell includes `2b4501a`; then point
+  `QML_IMPORT_PATH` at `${quickshell}/lib/qt-6/qml` again, delete the script,
+  and check that `qml-lint` still passes.
 
 ## Qt
 

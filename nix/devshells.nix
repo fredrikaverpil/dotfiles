@@ -34,6 +34,14 @@ let
           # same types the ThinkPad runs; without the overlay's patches,
           # which change no type.
           quickshell = inputs.nixos-unstable.legacyPackages.x86_64-linux.quickshell;
+          # TODO: drop once the pinned Quickshell includes 2b4501a, then
+          # use ${quickshell}/lib/qt-6/qml (kaizen/docs/issues.md ›
+          # Placeholder types in the qmltypes on Qt 6.12). Text only, built
+          # by the host's pkgs, so no Quickshell rebuild on any platform.
+          quickshellQml = pkgs.runCommand "quickshell-qml-${quickshell.version}" { } ''
+            cp -r --no-preserve=mode ${quickshell}/lib/qt-6/qml $out
+            ${pkgs.python3.interpreter} ${../kaizen/nix/quickshell-qmltypes.py} $out
+          '';
           # Every kaizen host runs the one tree in kaizen/stow/; a host's
           # plugins add theirs under .config/kaizen/ in its Stow trees:
           # stow/host/<host>/ and a private submodule's
@@ -98,7 +106,7 @@ let
           ];
           # qmlls/qmllint/qmltestrunner take import paths from argv or
           # env only (`-E` reads this); .qmlls.ini has no key for them.
-          QML_IMPORT_PATH = "${quickshell}/lib/qt-6/qml:${pkgs.qt6.qtdeclarative}/lib/qt-6/qml";
+          QML_IMPORT_PATH = "${quickshellQml}:${pkgs.qt6.qtdeclarative}/lib/qt-6/qml";
         };
     };
 in
