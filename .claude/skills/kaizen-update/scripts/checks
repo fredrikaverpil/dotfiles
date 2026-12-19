@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Runs the kaizen devshell checks. The first run in RUN is the baseline; later
+# runs print what changed against it. Logs stay in RUN.
+#
+# Usage: checks RUN
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+[[ $# == 1 ]] || die "usage: checks RUN"
+init "$1"
+
+base=$run/checks-0
+dir=$base
+[[ -e $base/status ]] && dir=$run/checks-$(date +%H%M%S)
+mkdir -p "$dir"
+
+# One devshell evaluation for all checks.
+# shellcheck disable=SC2016
+nix develop .# -c bash -c '
+  dir=$1
+  shift
+  for c in "$@"; do
+    "$c" >"$dir/$c.log" 2>&1 && s=ok || s=fail
+    echo "$c $s"
+  done
+' bash "$dir" qml-lint qml-test requires-check compositor-test >"$dir/status" 2>"$dir/develop.log" || {
+  log=$(tail -3 "$dir/develop.log")
+  rm -rf "$dir"
+  die "nix develop failed: $log"
+}
+
+# Drops colours, timestamps, temp dirs and timings, which differ per run.
+norm() {
+  sed -E 's/\x1b\[[0-9;]*m//g; s/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z//g; s|/tmp/[^/" ]+/tmp\.[^/" ]+|TMP|g; s/[0-9]+ms\b/Nms/g' "$1"
+}
+
+while read -r c s; do
+  line="$c: $s"
+  if [[ $dir != "$base" ]]; then
+    b=$(awk -v c="$c" '$1 == c { print $2 }' "$base/status")
+    [[ $b == "$s" ]] || line+=" (baseline: $b)"
+    added=$(diff <(norm "$base/$c.log") <(norm "$dir/$c.log") | grep -c '^>' || true)
+    [[ $added == 0 ]] || line+="; $added new log lines ($dir/$c.log)"
+  elif [[ $s == fail ]]; then
+    line+=" ($dir/$c.log)"
+  fi
+  echo "$line"
+done <"$dir/status"

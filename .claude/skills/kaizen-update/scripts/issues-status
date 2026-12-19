@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# For each kaizen/docs/issues.md entry: the state of every GitHub issue and PR
+# it links, and for merged PRs and the commits on its Upstream line, whether
+# the latest release and renoir's pinned package include them. Then the
+# upstream TODOs in the repo.
+#
+# Usage: issues-status
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+# shellcheck disable=SC2119
+init
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Repo of an Upstream commit whose entry links none, by section.
+declare -A section_repo=([Quickshell]=quickshell-mirror/quickshell)
+# renoir's package built from a repo, to check its pin.
+declare -A pin_attr=(['quickshell-mirror/quickshell']=quickshell ['storytold/lightcraft']=lightcraft)
+
+# shellcheck disable=SC2016
+nix eval --json "$flake#nixosConfigurations.renoir.pkgs" --apply '
+  p: let v = a: let r = builtins.tryEval (p.${a}.version or null); in if r.success then r.value else null; in {
+    quickshell = v "quickshell";
+    qtbase = p.qt6.qtbase.version;
+    lightcraft = v "lightcraft";
+    proton-lumo = v "proton-lumo";
+  }' >"$tmp/pins.json" 2>"$tmp/pins.log" &
+pins_pid=$!
+
+# Records: ENTRY KIND REPO ID, KIND being issues, pull or commit.
+awk -v entries="$tmp/entries" '
+  /^## / { section = substr($0, 4); entry = ""; next }
+  /^### / { entry = substr($0, 5); n++; print n "\t" section "\t" entry > entries; up = 0; repo = ""; next }
+  entry == "" { next }
+  /^- \*\*/ { up = ($0 ~ /^- \*\*Upstream:\*\*/) }
+  {
+    line = $0
+    while (match(line, /github\.com\/[^\/ )]+\/[^\/ )]+\/(issues|pull)\/[0-9]+/)) {
+      split(substr(line, RSTART + 11, RLENGTH - 11), a, "/")
+      print n "\t" a[3] "\t" a[1] "/" a[2] "\t" a[4]
+      if (up && repo == "") repo = a[1] "/" a[2]
+      line = substr(line, RSTART + RLENGTH)
+    }
+    line = $0
+    while (up && match(line, /`[0-9a-f]{7,40}`/)) {
+      print n "\tcommit\t" (repo == "" ? "@" section : repo) "\t" substr(line, RSTART + 1, RLENGTH - 2)
+      line = substr(line, RSTART + RLENGTH)
+    }
+  }
+' kaizen/docs/issues.md >"$tmp/refs"
+
+wait "$pins_pid" || die "pin eval failed: $(tail -3 "$tmp/pins.log")"
+
+# contains REPO BASE SHA: whether BASE includes SHA: yes, no or unknown.
+contains() {
+  local s
+  s=$(gh api "repos/$1/compare/$2...$3" --jq .status 2>/dev/null) || {
+    echo unknown
+    return
+  }
+  [[ $s =~ ^(behind|identical)$ ]] && echo yes || echo no
+}
+
+# released REPO SHA: whether the latest release and the pin include SHA.
+released() {
+  local repo=$1 sha=$2 tag attr ver
+  if [[ $repo == NixOS/nixpkgs ]]; then
+    echo "in the nixos-unstable pin: $(contains "$repo" "$(jq -r '.nodes["nixos-unstable"].locked.rev' flake.lock)" "$sha")"
+    return
+  fi
+  tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name 2>/dev/null || true)
+  if [[ -z $tag ]]; then
+    echo "no releases"
+    return
+  fi
+  echo -n "in latest release $tag: $(contains "$repo" "$tag" "$sha")"
+  attr=${pin_attr[$repo]-}
+  if [[ -n $attr ]]; then
+    ver=$(jq -r --arg a "$attr" '.[$a] // empty' "$tmp/pins.json")
+    if [[ -z $ver ]]; then
+      echo -n "; $attr absent on renoir"
+    else
+      echo -n "; in pin $ver: $(contains "$repo" "v$ver" "$sha")"
+    fi
+  fi
+  echo
+}
+
+check() {
+  local kind=$1 repo=$2 id=$3 out state reason merged sha
+  case $kind in
+  issues)
+    out=$(gh api "repos/$repo/issues/$id" --jq '"\(.state) \(.state_reason // "")"') || {
+      echo "$repo#$id: gh api failed"
+      return
+    }
+    read -r state reason <<<"$out"
+    echo "$repo#$id issue: $state${reason:+ ($reason)}"
+    ;;
+  pull)
+    out=$(gh api "repos/$repo/pulls/$id" --jq '"\(.state) \(.merged_at // "-") \(.merge_commit_sha)"') || {
+      echo "$repo#$id: gh api failed"
+      return
+    }
+    read -r state merged sha <<<"$out"
+    if [[ $merged != - ]]; then
+      echo "$repo#$id PR: merged $(day "$merged") (${sha:0:7}); $(released "$repo" "$sha")"
+    else
+      echo "$repo#$id PR: $state, unmerged"
+    fi
+    ;;
+  commit)
+    if [[ $repo == @* ]]; then
+      repo=${section_repo[${repo#@}]-}
+      [[ -n $repo ]] || {
+        echo "$id: no repo known"
+        return
+      }
+    fi
+    echo "$repo@$id: $(released "$repo" "$id")"
+    ;;
+  esac
+}
+
+# Checks run in parallel; output keeps the file's order.
+i=0
+while IFS=$'\t' read -r _ kind repo id; do
+  i=$((i + 1))
+  # gh prints hints on stderr.
+  check "$kind" "$repo" "$id" >"$tmp/$i" 2>/dev/null &
+done <"$tmp/refs"
+wait
+
+section=
+while IFS=$'\t' read -r n sec entry; do
+  if [[ $sec != "$section" ]]; then
+    section=$sec
+    echo "## $sec"
+  fi
+  echo "$entry"
+  i=0
+  while IFS=$'\t' read -r rn _; do
+    i=$((i + 1))
+    if [[ $rn == "$n" ]]; then
+      sed 's/^/  /' "$tmp/$i"
+    fi
+  done <"$tmp/refs"
+done <"$tmp/entries"
+
+echo
+echo "pins (renoir): $(jq -r 'to_entries | map("\(.key) \(.value // "absent")") | join(", ")' "$tmp/pins.json")"
+echo
+echo "upstream TODOs:"
+rg --hidden -n 'TODO: drop once' -g '!.git' -g '!*.md' -g '!.claude/skills/kaizen-update' . | sed 's/^/  /' || true

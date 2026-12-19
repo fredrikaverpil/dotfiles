@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Bumps one root flake input, builds the kaizen hosts and diffs their closures
+# against the previous build, evaluates the other hosts, and checks the lock
+# graph. Prints a terse summary; full output stays in RUN.
+#
+# Usage:
+#   bump RUN                         build the baseline from HEAD
+#   bump [--latest] RUN INPUT [REV]  bump INPUT, or lock it at REV
+#
+# Inputs outside nixpkgs get a 3-day cooldown unless --latest or REV is given:
+# the newest release at least 3 days old, else the newest such commit on the
+# input's branch. Skipped commits whose titles mention security are listed.
+#
+# Exits 0 when INPUT is unchanged or held by the cooldown (flake.lock as HEAD),
+# or bumped and built (flake.lock left bumped, uncommitted); 1 on failure.
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+latest=0
+if [[ ${1-} == --latest ]]; then
+  latest=1
+  shift
+fi
+[[ $# -ge 1 ]] || die "usage: bump [--latest] RUN [INPUT [REV]]"
+init "$1"
+input=${2-}
+rev=${3-}
+
+git diff --quiet HEAD -- flake.lock || die "flake.lock differs from HEAD; commit or restore it"
+
+# Words naming packages kaizen depends on or issues.md tracks.
+keep_words() {
+  {
+    rg --no-filename -o '[a-z][a-zA-Z0-9_-]+' kaizen/nix -g '*.nix'
+    rg --no-filename -o --no-line-number '^cmd\s+(\S+)' -r '$1' -g requires kaizen/stow stow nix || true
+    rg --no-filename -o '`[a-z][a-z0-9._-]+`' kaizen/docs/issues.md | tr -d '`'
+  } | sort -u
+}
+
+# filter_diffs PREFIX [all]: prints the kept lines of each kaizen host's
+# closure diff, or every version change with "all".
+filter_diffs() {
+  local files=() h all=${2:+1}
+  for h in "${kaizen_hosts[@]}"; do
+    [[ -e $1.$h.diff ]] && files+=("$1.$h.diff")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  awk -v nfiles="${#files[@]}" -v all="$all" '
+    FNR == 1 { fi++; host = FILENAME; sub(/\.diff$/, "", host); sub(/.*\./, "", host) }
+    fi == 1 && FILENAME !~ /\.diff$/ { words[$0] = 1; next }
+    {
+      i = index($0, ": ")
+      name = substr($0, 1, i - 1)
+      rest = substr($0, i + 2)
+      if (rest !~ / → /) next
+      sub(/, -?[0-9.]+ [KMG]?i?B$/, "", rest)
+      split(rest, v, " → ")
+      old = v[1]; new = v[2]
+      if (new == "∅") { removed[name] = 1; next }
+      om = old; nm = new
+      sub(/^[^0-9]*/, "", om); sub(/[^0-9].*/, "", om)
+      sub(/^[^0-9]*/, "", nm); sub(/[^0-9].*/, "", nm)
+      # Unversioned: generated files and units.
+      if (old == "∅" && new == "ε") next
+      if (old == "∅") line = "new: " name " " new
+      else if (all || name in words || name ~ /^(qt|linux|niri|umbriel|quickshell|pipewire|wireplumber|mesa|systemd)/ || name ~ /firmware/ || om != nm)
+        line = name ": " old " → " new
+      else { other++; next }
+      if (!(line in seen)) order[++n] = line
+      seen[line] = seen[line] " " host
+      count[line]++
+    }
+    END {
+      for (k = 1; k <= n; k++) {
+        l = order[k]
+        printf "  %s%s\n", l, (count[l] < nfiles ? " (" substr(seen[l], 2) " only)" : "")
+      }
+      r = length(removed)
+      if (other + r > 0) printf "  (%d other version changes, %d removed)\n", other / nfiles, r
+    }
+  ' <(keep_words) "${files[@]}"
+}
+
+# build PREFIX [all]: evaluates every host; builds and diffs the kaizen hosts
+# whose derivation changed. Records the new paths in RUN.
+build() {
+  local p=$1 h name attr drv out failed=0
+  local -A pid=()
+  for h in "${kaizen_hosts[@]}"; do
+    nix eval --raw "$flake#$(toplevel "$h").drvPath" >"$p.$h.drv" 2>"$p.$h.eval.log" &
+    pid[$h]=$!
+  done
+  for h in "${kaizen_hosts[@]}"; do
+    if ! wait "${pid[$h]}"; then
+      echo "$h: eval failed ($p.$h.eval.log)"
+      failed=1
+    fi
+  done
+  [[ $failed == 0 ]] || return 1
+
+  # Other platforms evaluate while the kaizen hosts build.
+  for h in "${eval_hosts[@]}"; do
+    name=${h%%=*}
+    attr=${h#*=}
+    nix eval --raw "$flake#$attr.drvPath" >"$p.$name.drv" 2>"$p.$name.eval.log" &
+    pid[$name]=$!
+  done
+
+  for h in "${kaizen_hosts[@]}"; do
+    drv=$(<"$p.$h.drv")
+    if [[ -e $run/$h.drv && $drv == "$(<"$run/$h.drv")" ]]; then
+      echo "$h: unchanged"
+      rm "$p.$h.drv"
+      continue
+    fi
+    # Versioned derivations missing from the caches.
+    nix build --dry-run "$drv^out" 2>&1 |
+      awk '/will be built:/ { b = 1; next } /will be fetched/ { b = 0 } b { print }' |
+      sed -E 's|^\s*/nix/store/[a-z0-9]{32}-||; s|\.drv$||' |
+      grep -E '^[a-zA-Z].*-[0-9]' | grep -vE '^(nixos-system-|home-manager-|unit-|etc-|initrd-|dbus-1$)' | sort -u >"$p.$h.local" || true
+    if [[ -s $p.$h.local ]]; then
+      echo "$h: builds locally: $(paste -sd ' ' "$p.$h.local")"
+    fi
+    nix build --no-link --print-out-paths "$drv^out" >"$p.$h.out" 2>"$p.$h.build.log" &
+    pid[$h]=$!
+  done
+  for h in "${kaizen_hosts[@]}"; do
+    [[ -e $p.$h.drv ]] || continue
+    if ! wait "${pid[$h]}"; then
+      echo "$h: build failed ($p.$h.build.log)"
+      failed=1
+      continue
+    fi
+    out=$(<"$p.$h.out")
+    if [[ -e $run/$h.out ]]; then
+      nix store diff-closures "$(<"$run/$h.out")" "$out" | sed 's/\x1b\[[0-9;]*m//g' >"$p.$h.diff"
+      echo "$h: built; $(grep -c ' → ' "$p.$h.diff" || true) version changes ($p.$h.diff)"
+    else
+      echo "$h: built $out"
+      cp "$p.$h.out" "$run/$h.out0"
+    fi
+    cp "$p.$h.drv" "$run/$h.drv"
+    cp "$p.$h.out" "$run/$h.out"
+  done
+  filter_diffs "$p" "${2-}"
+  if [[ $flake == . ]]; then
+    echo "wily: built without its private submodule (not checked out)"
+  fi
+
+  for h in "${eval_hosts[@]}"; do
+    name=${h%%=*}
+    if ! wait "${pid[$name]}"; then
+      echo "$name: eval failed ($p.$name.eval.log)"
+      failed=1
+      continue
+    fi
+    drv=$(<"$p.$name.drv")
+    if [[ -e $run/$name.drv && $drv == "$(<"$run/$name.drv")" ]]; then
+      echo "$name: unchanged"
+    elif [[ -e $run/$name.drv ]]; then
+      echo "$name: changed, evaluates; build pending on its platform"
+    fi
+    cp "$p.$name.drv" "$run/$name.drv"
+  done
+  return "$failed"
+}
+
+if [[ -z $input ]]; then
+  build "$run/00-baseline"
+  exit
+fi
+[[ -e $run/renoir.out ]] || die "no baseline in $run; run: bump $run"
+
+node=$(jq -r --arg i "$input" '.nodes.root.inputs[$i] // empty' flake.lock)
+[[ -n $node ]] || die "no root input $input"
+seq=$(($(cat "$run/seq" 2>/dev/null || echo 0) + 1))
+echo "$seq" >"$run/seq"
+p=$run/$(printf %02d "$seq")-$input
+git show HEAD:flake.lock >"$p.lock.head"
+
+read -r type owner repo old_rev old_date < <(jq -r --arg n "$node" \
+  '.nodes[$n].locked | "\(.type) \(.owner) \(.repo) \(.rev) \(.lastModified)"' flake.lock)
+[[ $type == github ]] || die "$input is a $type input; only github inputs are supported"
+slug=$owner/$repo
+nixpkgs=0
+[[ $slug == NixOS/nixpkgs ]] && nixpkgs=1
+
+restore() {
+  git checkout HEAD -- flake.lock
+}
+
+# Until the cooldown settles the rev, a failure must not leave the newest locked.
+trap restore EXIT
+if [[ -n $rev ]]; then
+  nix flake lock --override-input "$input" "github:$slug/$rev" 2>"$p.lock.log" || die "lock failed ($p.lock.log)"
+else
+  nix flake update "$input" 2>"$p.lock.log" || die "update failed ($p.lock.log)"
+fi
+if git diff --quiet HEAD -- flake.lock; then
+  echo "$input: unchanged"
+  exit 0
+fi
+read -r new_rev new_date < <(jq -r --arg n "$node" '.nodes[$n].locked | "\(.rev) \(.lastModified)"' flake.lock)
+
+note=
+cutoff=$(($(date +%s) - 3 * 86400))
+if [[ $nixpkgs == 0 && $latest == 0 && -z $rev && $new_date -gt $cutoff ]]; then
+  iso=$(date -u -d "@$cutoff" +%Y-%m-%dT%H:%M:%SZ)
+  branch=$(jq -r --arg n "$node" '.nodes[$n].original.ref // empty' flake.lock)
+  [[ -n $branch ]] || branch=$(gh api "repos/$slug" --jq .default_branch)
+  cand=
+  cand_date=0
+  tag=$(gh api "repos/$slug/releases?per_page=30" --jq \
+    "[.[] | select(.draft | not) | select(.published_at <= \"$iso\")][0].tag_name // empty")
+  if [[ -n $tag ]]; then
+    read -r t_sha t_date < <(gh api "repos/$slug/commits/$tag" --jq '"\(.sha) \(.commit.committer.date)"')
+    t_date=$(date -d "$t_date" +%s)
+    status=$(gh api "repos/$slug/compare/$t_sha...$branch" --jq .status)
+    if [[ $status =~ ^(ahead|identical)$ && $t_date -gt $old_date ]]; then
+      cand=$t_sha
+      cand_date=$t_date
+      cand_name="release $tag"
+    fi
+  fi
+  if [[ -z $cand ]]; then
+    # The API lists merged branches' commits by date too; this needs the
+    # branch's own line. Commits only, since a day before the lock.
+    git clone -q --bare --filter=tree:0 --single-branch --branch "$branch" \
+      --shallow-since="$(date -u -d "@$((old_date - 86400))" +%F)" "https://github.com/$slug" "$p.git"
+    read -r cand cand_date < <(git -C "$p.git" log --first-parent -1 --before="$iso" --format='%H %ct' "$branch")
+    [[ -n $cand ]] || die "no $branch commit at least 3 days old"
+    cand_name="newest $branch commit at least 3 days old"
+  fi
+  if [[ $cand_date -gt $old_date ]]; then
+    s=$(gh api "repos/$slug/compare/$old_rev...$cand" --jq .status)
+    [[ $s == ahead ]] || die "cooldown pick ${cand:0:7} does not contain the lock ($s)"
+  fi
+  restore
+  from=$cand
+  [[ $cand_date -gt $old_date ]] || from=$old_rev
+  # Fixes the cooldown skips: reason to take the newest.
+  gh api "repos/$slug/compare/$from...$new_rev" --jq '.commits[].commit.message | split("\n")[0]' |
+    rg -i 'cve-|ghsa-|secur|vulnerab|exploit' | head -20 | sed 's/^/  skipped: /' || true
+  if [[ $cand_date -le $old_date ]]; then
+    echo "$input: held by cooldown; newest ${new_rev:0:7} ($(day "$new_date")) is under 3 days old"
+    exit 0
+  fi
+  nix flake lock --override-input "$input" "github:$slug/$cand" 2>>"$p.lock.log" || die "lock failed ($p.lock.log)"
+  note="cooldown: $cand_name; newest was ${new_rev:0:7} ($(day "$new_date"))"
+  new_rev=$cand
+  new_date=$cand_date
+fi
+trap - EXIT
+git diff HEAD -- flake.lock >"$p.lock.diff"
+
+echo "$input: ${old_rev:0:7} ($(day "$old_date")) → ${new_rev:0:7} ($(day "$new_date"))"
+[[ -z $note ]] || echo "$note"
+
+# Lock graph: a node added, removed or repointed, or a changed follows.
+f='.nodes | to_entries[] | {key, o: .value.original, i: .value.inputs} | tojson'
+if diff <(jq -r "$f" "$p.lock.head") <(jq -r "$f" flake.lock) >"$p.graph.diff"; then
+  echo "lock graph: unchanged"
+else
+  echo "lock graph: changed"
+  grep '^[<>]' "$p.graph.diff" | cut -c1-300
+fi
+jq -r --arg n "$node" --slurpfile a "$p.lock.head" '
+  $a[0].nodes as $o | .nodes | to_entries[]
+  | select(.key != $n and .value.locked.rev != null and $o[.key].locked.rev != .value.locked.rev)
+  | "  \(.key): \(($o[.key].locked.rev // "∅")[0:7]) → \(.value.locked.rev[0:7]) (\(.value.locked.lastModified | strftime("%m-%d")))"
+' flake.lock
+
+if [[ $nixpkgs == 0 ]]; then
+  # nixConfig decides who may serve prebuilt binaries.
+  nixconfig() {
+    local path
+    path=$(nix flake prefetch --json "github:$slug/$1" 2>>"$p.nixconfig.log" | jq -r .storePath)
+    nix eval --impure --json --expr "(import $path/flake.nix).nixConfig or {}" 2>>"$p.nixconfig.log"
+  }
+  old_conf=$(nixconfig "$old_rev") || die "nixConfig check failed ($p.nixconfig.log)"
+  new_conf=$(nixconfig "$new_rev") || die "nixConfig check failed ($p.nixconfig.log)"
+  if [[ $old_conf == "$new_conf" ]]; then
+    echo "nixConfig: unchanged"
+  else
+    echo "nixConfig: CHANGED"
+    diff <(jq . <<<"$old_conf") <(jq . <<<"$new_conf") || true
+  fi
+
+  gh api "repos/$slug/compare/$old_rev...$new_rev" >"$p.compare.json"
+  jq -r '.files[] | "\(.status)\t\(.filename)"' "$p.compare.json" >"$p.files"
+  echo "upstream: $(jq .total_commits "$p.compare.json") commits, $(wc -l <"$p.files") files ($p.files)"
+  # "diverged" or "behind": the old rev is not an ancestor; history was rewritten.
+  status=$(jq -r .status "$p.compare.json")
+  [[ $status == ahead ]] || echo "compare status: $status"
+  # The API returns at most 250 commits and 300 files.
+  [[ $(jq '.commits | length' "$p.compare.json") -lt 250 ]] || echo "commit list truncated at 250: authors checked on those only"
+  [[ $(wc -l <"$p.files") -lt 300 ]] || echo "file list truncated at 300"
+  old_iso=$(date -u -d "@$old_date" +%Y-%m-%dT%H:%M:%SZ)
+  new_authors=()
+  while read -r login; do
+    if [[ $(gh api "repos/$slug/commits?author=$login&until=$old_iso&per_page=1" --jq length) == 0 ]]; then
+      new_authors+=("$login")
+    fi
+  done < <(jq -r '[.commits[].author.login // empty | select(endswith("[bot]") | not)] | unique[]' "$p.compare.json")
+  unlinked=$(jq -r '[.commits[] | select(.author == null) | .commit.author.email] | unique | join(" ")' "$p.compare.json")
+  [[ ${#new_authors[@]} == 0 ]] || echo "authors new to the repo: ${new_authors[*]}"
+  [[ -z $unlinked ]] || echo "authors without a GitHub account: $unlinked"
+  new_iso=$(date -u -d "@$new_date" +%Y-%m-%dT%H:%M:%SZ)
+  releases=$(gh api "repos/$slug/releases?per_page=30" --jq \
+    "[.[] | select(.published_at > \"$old_iso\" and .published_at <= \"$new_iso\") | .tag_name] | join(\" \")")
+  [[ -z $releases ]] || echo "releases in range: $releases"
+fi
+
+# Inputs outside nixpkgs change few packages: show them all.
+if [[ $nixpkgs == 0 ]]; then
+  build "$p" all
+else
+  build "$p"
+fi

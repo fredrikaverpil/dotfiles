@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Scans the kaizen hosts' closures with vulnix. The first run scans the
+# baseline built by `bump RUN`; later runs scan the latest builds and print
+# the CVEs the baseline lacks, per package. vulnix matches by name and
+# version, so some are false positives or already patched in nixpkgs.
+#
+# Usage: vulnix-diff RUN
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+[[ $# == 1 ]] || die "usage: vulnix-diff RUN"
+init "$1"
+
+label=0
+[[ -e $run/vulnix-${kaizen_hosts[0]}-0.json ]] && label=1
+declare -A pid
+for h in "${kaizen_hosts[@]}"; do
+  out=$run/$h.out
+  [[ $label == 1 ]] || out=$run/$h.out0
+  [[ -e $out ]] || die "no build of $h in $run; run: bump $run"
+  # Exits 2 when it finds anything, which it always does.
+  (
+    nix run u#vulnix -- --json "$(<"$out")" >"$run/vulnix-$h-$label.json" 2>"$run/vulnix-$h-$label.log" ||
+      [[ $? == 2 ]]
+  ) &
+  pid[$h]=$!
+done
+
+for h in "${kaizen_hosts[@]}"; do
+  if ! wait "${pid[$h]}"; then
+    # A partial baseline would pass for a complete one on the next run.
+    [[ $label == 1 ]] || rm -f "$run/vulnix-${kaizen_hosts[0]}-0.json"
+    die "vulnix failed on $h ($run/vulnix-$h-$label.log)"
+  fi
+  if [[ $label == 0 ]]; then
+    echo "$h: $(jq '[.[].affected_by[]] | unique | length' "$run/vulnix-$h-0.json") CVEs in the baseline"
+    continue
+  fi
+  jq -r --arg h "$h" --slurpfile b "$run/vulnix-$h-0.json" '
+    ([$b[0][].affected_by[]] | unique) as $old
+    | [.[] | {name, cves: (.affected_by - $old)} | select(.cves | length > 0)] as $new
+    | ([.[].affected_by[]] | unique) as $now
+    | "\($h): +\([$new[].cves[]] | unique | length), -\($old - $now | length)",
+      ($new[] | "  \(.name): \(.cves | join(" "))")
+  ' "$run/vulnix-$h-1.json"
+done
