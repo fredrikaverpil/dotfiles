@@ -40,11 +40,14 @@ for h in "${kaizen_hosts[@]}"; do
     echo "$h: $(jq '[.[].affected_by[]] | unique | length' "$run/vulnix-$h-0.json") CVEs in the baseline"
     continue
   fi
+  # Per package: a CVE the baseline has on another package is still new here.
   jq -r --arg h "$h" --slurpfile b "$run/vulnix-$h-0.json" '
-    ([$b[0][].affected_by[]] | unique) as $old
-    | [.[] | {name, cves: (.affected_by - $old)} | select(.cves | length > 0)] as $new
-    | ([.[].affected_by[]] | unique) as $now
-    | "\($h): +\([$new[].cves[]] | unique | length), -\($old - $now | length)",
+    def bypkg: reduce .[] as $e ({}; .[$e.pname // $e.name] += $e.affected_by);
+    ($b[0] | bypkg) as $was
+    | bypkg as $is
+    | [.[] | {name, cves: (.affected_by - ($was[.pname // .name] // []))} | select(.cves | length > 0)] as $new
+    | ([$was | to_entries[] | .value - ($is[.key] // []) | .[]] | unique) as $gone
+    | "\($h): +\([$new[].cves[]] | unique | length), -\($gone | length)",
       ($new[] | "  \(.name): \(.cves | join(" "))")
   ' "$run/vulnix-$h-1.json"
 done

@@ -191,9 +191,11 @@ Then, by what it printed:
 
 ## 4. Report
 
-Before writing it, run `$S/vulnix-diff $RUN` again: it scans the latest
-builds and prints the CVEs the baseline lacks, per package. vulnix matches by
-name and version, so mention any that nixpkgs patches already cover.
+Before writing it, run `$S/bump $RUN && $S/vulnix-diff $RUN` again: `bump`
+builds the tree as committed (the latest build may be a reverted bump), and
+`vulnix-diff` scans it and prints the CVEs the baseline lacks, per package.
+vulnix matches by name and version, so mention any that nixpkgs patches
+already cover.
 
 Keep the report terse. Leave out sections with nothing in them, and leave out
 inputs whose bump made no change a user would notice.

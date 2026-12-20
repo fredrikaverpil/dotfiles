@@ -3,11 +3,12 @@
 set -euo pipefail
 
 # Bumps one root flake input, builds the kaizen hosts and diffs their closures
-# against the previous build, evaluates the other hosts, and checks the lock
-# graph. Prints a terse summary; full output stays in RUN.
+# against the current tree's build, evaluates the other hosts, and checks the
+# lock graph. Prints a terse summary; full output stays in RUN.
 #
 # Usage:
-#   bump RUN                         build the baseline from HEAD
+#   bump RUN                         build the current tree: the baseline, or
+#                                    the latest build after a reverted bump
 #   bump [--latest] RUN INPUT [REV]  bump INPUT, or lock it at REV
 #
 # Inputs outside nixpkgs get a 3-day cooldown unless --latest or REV is given:
@@ -147,9 +148,6 @@ build() {
     cp "$p.$h.out" "$run/$h.out"
   done
   filter_diffs "$p" "${2-}"
-  if [[ $flake == . ]]; then
-    echo "wily: built without its private submodule (not checked out)"
-  fi
 
   for h in "${eval_hosts[@]}"; do
     name=${h%%=*}
@@ -169,17 +167,49 @@ build() {
   return "$failed"
 }
 
+no_submodule() {
+  if [[ $flake == . ]]; then
+    echo "wily: built without its private submodule (not checked out)"
+  fi
+}
+
+# prefix NAME: the next numbered path in RUN.
+prefix() {
+  local seq
+  seq=$(($(cat "$run/seq" 2>/dev/null || echo 0) + 1))
+  echo "$seq" >"$run/seq"
+  echo "$run/$(printf %02d "$seq")-$1"
+}
+
 if [[ -z $input ]]; then
-  build "$run/00-baseline"
+  if [[ -e $run/renoir.out ]]; then
+    build "$(prefix head)"
+  else
+    build "$run/00-baseline"
+  fi
+  no_submodule
   exit
 fi
 [[ -e $run/renoir.out ]] || die "no baseline in $run; run: bump $run"
 
 node=$(jq -r --arg i "$input" '.nodes.root.inputs[$i] // empty' flake.lock)
 [[ -n $node ]] || die "no root input $input"
-seq=$(($(cat "$run/seq" 2>/dev/null || echo 0) + 1))
-echo "$seq" >"$run/seq"
-p=$run/$(printf %02d "$seq")-$input
+p=$(prefix "$input")
+
+# HEAD and the changes outside flake.lock, as the flake sees them.
+tree_state() {
+  { git rev-parse HEAD; git diff HEAD -- . ':(exclude)flake.lock'; } | sha256sum
+}
+head0=$(git rev-parse HEAD)
+tree=$(tree_state)
+
+# The last build may be a reverted bump, or predate commits since: diff
+# against the tree as it is.
+build "$p.head" >"$p.head.log" || die "build of the current tree failed ($p.head.log)"
+if grep -qE ': (built;|changed)' "$p.head.log"; then
+  echo "baseline: the tree changed since the last build; rebuilt ($p.head.log)"
+fi
+no_submodule
 git show HEAD:flake.lock >"$p.lock.head"
 
 read -r type owner repo old_rev old_date < <(jq -r --arg n "$node" \
@@ -193,7 +223,8 @@ restore() {
   git checkout HEAD -- flake.lock
 }
 
-# Until the cooldown settles the rev, a failure must not leave the newest locked.
+# Until the build starts, a failure restores flake.lock. A failed build keeps
+# the bump, to adapt to it.
 trap restore EXIT
 if [[ -n $rev ]]; then
   nix flake lock --override-input "$input" "github:$slug/$rev" 2>"$p.lock.log" || die "lock failed ($p.lock.log)"
@@ -226,7 +257,8 @@ if [[ $nixpkgs == 0 && $latest == 0 && -z $rev && $new_date -gt $cutoff ]]; then
       cand_name="release $tag"
     fi
   fi
-  if [[ -z $cand ]]; then
+  # A lock newer than the cutoff has no older-than-cutoff successor: held.
+  if [[ -z $cand && $old_date -lt $cutoff ]]; then
     # The API lists merged branches' commits by date too; this needs the
     # branch's own line. Commits only, since a day before the lock.
     git clone -q --bare --filter=tree:0 --single-branch --branch "$branch" \
@@ -254,7 +286,6 @@ if [[ $nixpkgs == 0 && $latest == 0 && -z $rev && $new_date -gt $cutoff ]]; then
   new_rev=$cand
   new_date=$cand_date
 fi
-trap - EXIT
 git diff HEAD -- flake.lock >"$p.lock.diff"
 
 echo "$input: ${old_rev:0:7} ($(day "$old_date")) → ${new_rev:0:7} ($(day "$new_date"))"
@@ -275,11 +306,11 @@ jq -r --arg n "$node" --slurpfile a "$p.lock.head" '
 ' flake.lock
 
 if [[ $nixpkgs == 0 ]]; then
-  # nixConfig decides who may serve prebuilt binaries.
+  # nixConfig decides who may serve prebuilt binaries. Pure and without IFD:
+  # the unreviewed flake.nix gets no host files, environment or builds.
   nixconfig() {
-    local path
-    path=$(nix flake prefetch --json "github:$slug/$1" 2>>"$p.nixconfig.log" | jq -r .storePath)
-    nix eval --impure --json --expr "(import $path/flake.nix).nixConfig or {}" 2>>"$p.nixconfig.log"
+    local src="builtins.fetchTree { type = \"github\"; owner = \"$owner\"; repo = \"$repo\"; rev = \"$1\"; }"
+    nix eval --option allow-import-from-derivation false --json --expr "(import \"\${$src}/flake.nix\").nixConfig or {}" 2>>"$p.nixconfig.log"
   }
   old_conf=$(nixconfig "$old_rev") || die "nixConfig check failed ($p.nixconfig.log)"
   new_conf=$(nixconfig "$new_rev") || die "nixConfig check failed ($p.nixconfig.log)"
@@ -302,9 +333,10 @@ if [[ $nixpkgs == 0 ]]; then
   old_iso=$(date -u -d "@$old_date" +%Y-%m-%dT%H:%M:%SZ)
   new_authors=()
   while read -r login; do
-    if [[ $(gh api "repos/$slug/commits?author=$login&until=$old_iso&per_page=1" --jq length) == 0 ]]; then
-      new_authors+=("$login")
-    fi
+    # A failed lookup must not pass for an author with earlier commits.
+    n=$(gh api "repos/$slug/commits?author=$login&until=$old_iso&per_page=1" --jq length) ||
+      die "author lookup failed for $login"
+    [[ $n != 0 ]] || new_authors+=("$login")
   done < <(jq -r '[.commits[].author.login // empty | select(endswith("[bot]") | not)] | unique[]' "$p.compare.json")
   unlinked=$(jq -r '[.commits[] | select(.author == null) | .commit.author.email] | unique | join(" ")' "$p.compare.json")
   [[ ${#new_authors[@]} == 0 ]] || echo "authors new to the repo: ${new_authors[*]}"
@@ -315,9 +347,16 @@ if [[ $nixpkgs == 0 ]]; then
   [[ -z $releases ]] || echo "releases in range: $releases"
 fi
 
+trap - EXIT
 # Inputs outside nixpkgs change few packages: show them all.
+status=0
 if [[ $nixpkgs == 0 ]]; then
-  build "$p" all
+  build "$p" all || status=$?
 else
-  build "$p"
+  build "$p" || status=$?
 fi
+if [[ $(tree_state) != "$tree" ]]; then
+  echo "tree: files besides flake.lock changed during the bump; its diffs include them:" \
+    "$(git diff --name-only "$head0" -- . ':(exclude)flake.lock' | paste -sd ' ')"
+fi
+exit "$status"
