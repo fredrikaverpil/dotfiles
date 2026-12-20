@@ -180,6 +180,7 @@ in
       resources
       mission-center
       (withGnomeLibsecret inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-desktop)
+      inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app
       # uwsm-app rejects the upstream entry ID, which contains a space.
       # TODO: drop once a release names its entry without a space.
       # https://github.com/ProtonMail/WebClients/issues/552
