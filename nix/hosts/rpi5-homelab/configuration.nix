@@ -42,6 +42,12 @@ in
   # lowering boot.loader.raspberry-pi.configurationLimit.
   boot.loader.raspberry-pi.bootloader = "kernelboot-legacy-unsupported";
 
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 7d";
+  };
+
   time.timeZone = "Europe/Stockholm";
 
   host.users = {
