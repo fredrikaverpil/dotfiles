@@ -76,9 +76,15 @@ When the warning arrives:
 
 Then stop and ask me to run `/clear`, then `/plan-loop`.
 
-When every step is done, set `status: done` in the plan note and drop its entry
-from `PLAN.md`. Ask whether to delete `PLAN.md` if it lists no other plan and,
-if used, the worktree. First check its branch is in the main branch
+Only the frontmatter's `status` says whether a plan is finished: `active` while
+it is worked on, `done` once finished, `canceled` when abandoned. Unticked steps
+do not keep a plan active.
+
+When every step is ticked, set `status: done`. I may also finish a plan with
+steps left: they stay unticked, and it is `done` all the same. When I abandon
+it, set `status: canceled`. Either way, drop its entry from `PLAN.md`. Ask
+whether to delete `PLAN.md` if it lists no other plan and, if used, the
+worktree. First check its branch is in the main branch
 (`git merge-base --is-ancestor HEAD main`). Then:
 
 - From a session inside the worktree: `ExitWorktree` with `remove`. It
