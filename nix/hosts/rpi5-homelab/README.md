@@ -352,6 +352,49 @@ sudo journalctl -u cloudflared -f
 - **Automatic HTTPS**: SSL certificates managed by Cloudflare
 - **Access Control**: Optional authentication via Cloudflare Access
 
+## Syncthing hub
+
+The homelab is the always-on hub that keeps the `personal` Obsidian vault in
+step across devices with [Syncthing](https://syncthing.net)
+([`syncthing.nix`](syncthing.nix)). The vault stays on hardware I own; no cloud
+holds it, except on plumbus (below). Settings every device shares (device IDs,
+options, vault path, ignore patterns) live in
+[`nix/shared/syncthing.nix`](../../shared/syncthing.nix), so devices cannot
+drift.
+
+| Device | Dials the hub over | Accepted from |
+| --- | --- | --- |
+| renoir | Tailscale (`rpi5-homelab`) | the tailnet |
+| plumbus | Tailscale (`rpi5-homelab`) | the tailnet |
+| wily | the LAN (`rpi5-homelab.local`, mDNS) | the LAN; it has no Tailscale |
+
+- **Only the hub accepts connections.** It listens on `:22000`, opened in the
+  firewall for wily on the LAN (`tailscale+` is trusted already). Each device
+  is accepted only from its own network (`allowedNetworks`), and only known
+  device IDs at all. The laptops listen on `127.0.0.1:22000` and dial out, so
+  they expose nothing. Discovery, relays and NAT traversal are off everywhere,
+  so nothing is reachable from the internet.
+- **History lives here only:** staggered versioning keeps old versions in the
+  vault's `.stversions/` for a year. It keeps only changes that arrive from
+  other devices, and shares the disk with the vault, so it is no backup.
+- **Conflicts:** the newer change wins; the other is kept as
+  `*.sync-conflict-*` and syncs to every device until deleted. The kaizen
+  [sync plugin](../../../kaizen/nix/plugins/sync/README.md) shows them.
+- **plumbus keeps its vault in iCloud** (Obsidian's iCloud folder), so the
+  iPhone reaches it; plumbus bridges iCloud and Syncthing. Its Syncthing runs
+  from home-manager (launchd). iCloud may evict files to dataless placeholders;
+  Syncthing reads them back in when it needs them.
+- **GUI and API:** on `127.0.0.1:8384` on every device. Reach the hub's with
+  `ssh -L 8385:localhost:8384 fredrik@rpi5-homelab`, then
+  <http://localhost:8385>.
+
+Adding a device: run `syncthing generate` on it, so its device ID is known
+before the first start and the key never leaves it. Add the ID to
+`nix/shared/syncthing.nix`, the device and its `allowedNetworks` to the hub's
+`syncthing.nix`, and a host `syncthing.nix` that dials the hub. Start it with
+an empty vault folder: an outdated copy brings moved notes back at their old
+paths on every device.
+
 ## Backup Configuration
 
 Automated restic backups for Immich to Hetzner Storage Box using two separate
