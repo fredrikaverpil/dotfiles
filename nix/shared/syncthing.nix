@@ -25,6 +25,7 @@
   vault = {
     path = "Documents/Obsidian/personal";
     ignorePatterns = [
+      "(?d).DS_Store"
       ".obsidian/workspace*.json"
       ".rumdl_cache"
       "/scratchpad.md"
