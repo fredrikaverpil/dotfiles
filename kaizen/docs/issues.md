@@ -142,11 +142,21 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   not planned);
   [vscode#187338](https://github.com/microsoft/vscode/issues/187338), fixed by
   [vscode#353555](https://github.com/microsoft/vscode/pull/353555) for 1.152.0.
-- **Status:** open. VS Code's fix detects the keyring on i3 in Insiders 1.152.0
-  but is not in a stable release yet. It is unverified whether the async API
-  detects niri and umbriel, or which wrapped apps adopt it.
-- **Drop when:** evaluate per app, and never drop the flag casually—an app that
-  encrypted secrets using the keyring will be locked out of them without it.
+  VS Code is not installed here; it is the first major app to adopt the async
+  API.
+- **Status:** open. electron#49054 first shipped in Electron 42, with no
+  backport. VS Code's fix detects the keyring on i3 in Insiders 1.152.0 but is
+  not in a stable release yet. No wrapped app is known to use the async API,
+  and whether it detects niri and umbriel is unverified.
+- **Drop when:** per app, once all of these hold. Keeping the wrapper costs
+  nothing, so never drop it casually: an app that encrypted secrets using the
+  keyring is locked out of them if, without the flag, it picks another store.
+  - The app runs Electron 42 or newer.
+  - It stores its secrets through the async `safeStorage` functions
+    (`encryptStringAsync`, `decryptStringAsync`); bumping Electron alone
+    changes nothing.
+  - Launched unwrapped under niri and umbriel, it finds gnome-keyring and still
+    reads its existing secrets after a restart.
 
 ### Proton Authenticator's desktop entry ID has a space
 
