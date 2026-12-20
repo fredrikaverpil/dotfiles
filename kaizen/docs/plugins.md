@@ -13,7 +13,7 @@ it lives for where plugin QML and Nix modules live and which hosts they reach.
 | Quit | no: remove its `.jsonc`, or hold it if it offers a hold | no: the unit keeps the daemon running | yes, from its own tray menu |
 | Shows | launcher nodes, panels and windows, an optional bar indicator | the same; a third-party daemon may add its own window, as `dcal show` does | a tray item, also listed in the launcher's Tray level |
 | `kaizen doctor` | manifest and `requires` | also the units listed in its manifest | its unit's state and journal, if named `kaizen-…` |
-| Examples | `breaks`, `gcloud-auth`, `hello` (launcher only) | `calendar`, `incident-investigator` | `hello-tray` |
+| Examples | `breaks`, `gcloud-auth`, `hello` (launcher only) | `calendar`, `incident-investigator`, `sync` | `hello-tray` |
 
 Make it a shell plugin when kaizen owns the feature: it is always on and shows
 through the shell. Add a daemon only for work that must survive a shell reload,

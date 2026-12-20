@@ -281,6 +281,23 @@ controls and a circular camera overlay. Press `Mod+Print` to open the recording
 panel (or stop an active recording), and `Mod+Shift+Print` to pause or resume.
 Recordings are saved to `~/Videos/Recordings`.
 
+## Sync
+
+A plugin showing every folder a host syncs or backs up as one bar indicator:
+quiet while all are in step, `wood` when one is stale or holds a conflict copy,
+`rose` when one fails. A folder is a one-way rclone backup (on a 15-minute
+timer or by hand) or a Syncthing folder, whose state comes from Syncthing's
+local API. Left-click runs every auto backup and rescans every Syncthing
+folder; the menu does the same per folder.
+
+One indicator covers both because what matters is whether the files are safe,
+not which tool moved them. Syncthing keeps the folder in step by itself; the
+plugin never transfers files for it, so a shell reload or a stopped plugin
+cannot interrupt a sync.
+
+Configure folders in `~/.config/kaizen/plugins/sync.jsonc`; see the
+[plugin's README](../nix/plugins/sync/README.md).
+
 ## Time and timezone (`timezone`)
 
 The rest is to be written.
