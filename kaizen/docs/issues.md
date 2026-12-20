@@ -121,7 +121,7 @@ Status values: `open`, `merged (unreleased)`, `released (drop the workaround)`,
   following a list or quote marker (using `&#8203;` would trigger the same HTML
   bug). Copying affected lines includes the zero-width space.
 - **Upstream:** unreported; still present on `qtbase`'s `dev` branch
-  (2026-11-16).
+  (2026-12-20).
 - **Drop when:** a pinned Qt version preserves the list without the zero-width
   space.
 
