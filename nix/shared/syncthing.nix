@@ -29,7 +29,7 @@
     ignorePatterns = [
       "(?d).DS_Store"
       ".obsidian/workspace*.json"
-      ".rumdl_cache"
+      "(?d).rumdl_cache"
       "/scratchpad.md"
     ];
   };
