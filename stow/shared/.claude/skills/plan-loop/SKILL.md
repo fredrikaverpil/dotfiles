@@ -27,8 +27,9 @@ before writing the plan.
 
 When I mention a PLAN.md, ask whether to use a git worktree or work directly.
 
-Keep the plan details in an Obsidian note in the vault and reference it from the
-repo's `PLAN.md`. The note is the source of truth that survives `/clear`:
+Keep the plan details in a plan note, stored where my instructions say, and
+reference it from the repo's `PLAN.md`. The note is the source of truth that
+survives `/clear`:
 
 - Goal, decisions made (with a short why), open questions.
 - Steps as a checklist.
