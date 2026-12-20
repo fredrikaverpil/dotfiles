@@ -11,6 +11,7 @@ in
 {
   imports = [
     ../../../shared/home/darwin.nix
+    ../syncthing.nix
   ];
 
   home.stateVersion = "25.05";

@@ -7,6 +7,7 @@
 {
   ids = {
     rpi5-homelab = "6CKAAR2-GLVRYV6-U3JQWWU-CROLGAM-2RAF7YF-W6ZS474-FH3EP4M-FKIYTQD";
+    plumbus = "4ERPMT3-6WX47I2-VPOYNB2-EJNOEK2-PGF7OWG-INNDN4Q-TWRDYTY-H5Q5NAP";
     renoir = "XTOSXCW-A74CMWW-TJEAC25-M565ROD-6YTXVD6-ZI5O3IT-SJVXLZY-O7B3IA2";
     wily = "6WHSN7P-674JBCM-WCI74KK-EWG6WU4-GRAQF3V-BDWZALP-GD7O34L-I5L4EAT";
   };
@@ -23,6 +24,7 @@
   };
 
   vault = {
+    # Relative to home; plumbus keeps the vault in Obsidian's iCloud folder.
     path = "Documents/Obsidian/personal";
     ignorePatterns = [
       "(?d).DS_Store"

@@ -1,5 +1,5 @@
-# Syncthing hub for the personal Obsidian vault. renoir dials in over
-# Tailscale, wily over the LAN (it has no Tailscale); 22000 is open on the
+# Syncthing hub for the personal Obsidian vault. renoir and plumbus dial in
+# over Tailscale, wily over the LAN (it has no Tailscale); 22000 is open on the
 # LAN, and tailscale+ is trusted. Each device is accepted only from its own
 # network. The GUI listens on localhost only.
 { ... }:
@@ -22,6 +22,10 @@ in
       };
       # No addresses: the laptops dial in.
       devices = {
+        plumbus = {
+          id = shared.ids.plumbus;
+          allowedNetworks = tailnet;
+        };
         renoir = {
           id = shared.ids.renoir;
           allowedNetworks = tailnet;
@@ -34,6 +38,7 @@ in
       folders.personal = {
         path = "/home/fredrik/${shared.vault.path}";
         devices = [
+          "plumbus"
           "renoir"
           "wily"
         ];
