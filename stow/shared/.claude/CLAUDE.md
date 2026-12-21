@@ -163,9 +163,15 @@ deprecations, missing features etc.
 
 ## Post-quantum cryptography
 
-Cryptography must be quantum-safe, per the NSA's advisory (2026-12-02) to
-transition to post-quantum cryptography immediately. Quantum computers break
-public-key algorithms; symmetric ciphers and hashes stay safe at adequate sizes.
+The NSA's advisory (2026-12-01) urges an immediate transition to post-quantum
+cryptography and lists elliptic curves other than P-384 and P-521 as not
+approved in CNSA 1.0/2.0. Filippo Valsorda
+(https://words.filippo.io/nsa-advisory/) reads it as signaling classical attacks
+on 256-bit curves: P-256 (ECDH, ECDSA) and Curve25519 (X25519, Ed25519). Quantum
+computers threaten all classical public-key algorithms. Transition both now: key
+exchange first, against harvest-now-decrypt-later, and signatures right after,
+against active forgery. Symmetric ciphers and hashes stay safe at adequate
+sizes.
 
 - When implementing, follow CNSA 2.0 (as of 2026-12): ML-KEM-1024 for key
   exchange, ML-DSA-87 for signatures, LMS or XMSS for firmware and software
@@ -175,13 +181,24 @@ public-key algorithms; symmetric ciphers and hashes stay safe at adequate sizes.
   me if they differ from this list. CNSA 2.0 sources (nsa.gov,
   media.defense.gov) block automated fetches, so don't claim to have checked
   them.
-- Where a library or protocol only offers smaller NIST post-quantum parameter
-  sets (e.g. `X25519MLKEM768` in TLS), use them and say so.
+- Where a library, protocol or peer only offers smaller NIST post-quantum
+  parameter sets or hybrids instead of ML-KEM-1024 or ML-DSA-87 (e.g.
+  `X25519MLKEM768` in TLS, `ssh-mldsa44-ed25519` in OpenSSH), use them and say
+  so. Hybrid key exchanges follow RFC 10024.
 - Use vetted libraries; never implement the algorithms yourself.
-- If the platform, protocol or library offers no quantum-safe option (e.g. JWT,
+- If the platform, protocol or library offers no post-quantum option (e.g. JWT,
   Web PKI certificates), say so and ask before falling back to a classical
-  algorithm.
-- When code, config or dependencies use quantum-vulnerable algorithms (RSA, DH,
-  DSA, ECDH, ECDSA, Ed25519, or X25519 without ML-KEM) or weak symmetric ones
-  (AES-128, SHA-1, MD5), point them out and say where. Don't change them unless
-  I ask.
+  algorithm, proposing for signatures, in order: RSA (3072 bits or more), P-384,
+  RSA-2048 (legacy only); for key exchange: ECDH with P-384 or P-521. Never
+  P-256 or Curve25519 alone. Chrome intends to stop trusting Web PKI CA keys
+  using ECDSA P-256 on 2027-03-15.
+- Keep algorithms swappable: attacks on ECC and RSA may improve soon.
+- When code, config or dependencies use vulnerable algorithms, point them out
+  and say where; don't change them unless I ask. A classical public-key
+  algorithm inside a post-quantum hybrid is fine.
+  - Urgent: P-256 (ECDH, ECDSA), Curve25519 (X25519, Ed25519), other elliptic
+    curves of 256 bits or less (e.g. secp256k1, P-224, brainpoolP256r1), DSA,
+    RSA and DH under 2048 bits, SHA-1 and MD5.
+  - Interim only: RSA and DH (3072 bits or more; 2048 bits for legacy only),
+    P-384, P-521, larger curves outside CNSA (e.g. X448, Ed448,
+    brainpoolP384r1), and AES-128.
