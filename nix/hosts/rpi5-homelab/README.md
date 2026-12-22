@@ -242,6 +242,7 @@ tailscale status
   ssh -L 9000:localhost:9000 fredrik@rpi5-homelab  # Portainer
   ssh -L 8096:localhost:8096 fredrik@rpi5-homelab  # Jellyfin
   ssh -L 2283:localhost:2283 fredrik@rpi5-homelab  # Immich
+  ssh -L 3001:localhost:3001 fredrik@rpi5-homelab  # Gatus
   ssh -L 9090:localhost:9090 fredrik@rpi5-homelab  # Cockpit
   ```
 
@@ -255,6 +256,17 @@ tailscale status
 - Check fail2ban status: `systemctl status fail2ban`
 - View banned IPs: `fail2ban-client status sshd`
 - Unban an IP: `fail2ban-client set sshd unbanip <IP>`
+
+### Start Gatus
+
+Its container is created at boot but not started. Start it in Portainer, or
+over SSH:
+
+```sh
+docker start gatus
+```
+
+It stays stopped after a reboot, or a rebuild that changes its service.
 
 ### Configure Cloudflare Tunnel
 
@@ -405,17 +417,6 @@ services: backup upload and validation.
 ```sh
 ~/.dotfiles/nix/hosts/rpi5-homelab/scripts/setup-restic-backup.sh
 ```
-
-The script will ask you for the Uptime Kuma push keys for backup and
-restore/validation respectively, so you will have to set those up as part of
-this process. Example settings:
-
-- Monitor type: Push
-- Heartbeat interval: 604800 (7 days)
-- Retries: 1
-- Heartbeat retry: 86400 (1 day)
-- Notification:
-  [Gmail SMTP](https://developers.google.com/workspace/gmail/imap/imap-smtp)
 
 After completing the setup script steps, run the following from the
 rpi5-homelab:

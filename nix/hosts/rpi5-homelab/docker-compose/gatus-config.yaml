@@ -1,0 +1,8 @@
+---
+# Gatus refuses to start without an endpoint, even a disabled one.
+endpoints:
+  - name: placeholder
+    enabled: false
+    url: https://example.com
+    conditions:
+      - "[STATUS] == 200"

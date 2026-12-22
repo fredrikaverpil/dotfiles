@@ -1,0 +1,12 @@
+---
+name: gatus
+
+services:
+  gatus:
+    container_name: gatus
+    image: ghcr.io/twin/gatus:v5.38.0
+    ports:
+      - "3001:8080"
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+    restart: on-failure

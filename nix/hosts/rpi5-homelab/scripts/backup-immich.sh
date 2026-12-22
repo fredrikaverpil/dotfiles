@@ -16,20 +16,6 @@ log_warning() { echo "⚠️  $*"; }
 log_error() { echo "❌ $*" >&2; }
 log_progress() { echo "🔄 $*"; }
 
-# Send Uptime Kuma notification
-send_backup_notification() {
-	local status="$1"
-	local message="$2"
-	
-	if [ -f /etc/restic/immich-config ]; then
-		BACKUP_PUSH_KEY=$(grep UPTIME_KUMA_BACKUP_PUSH_KEY /etc/restic/immich-config 2>/dev/null | cut -d= -f2 || echo "")
-		if [ -n "$BACKUP_PUSH_KEY" ]; then
-			timeout 30 curl -fsS -m 10 --retry 3 \
-				"http://localhost:3001/api/push/$BACKUP_PUSH_KEY?status=$status&msg=$message" >/dev/null 2>&1 || true
-		fi
-	fi
-}
-
 # Backup preparation phase
 backup_prepare() {
 	log_progress "Starting backup preparation..."
@@ -87,10 +73,6 @@ backup_cleanup() {
 		log_warning "Immich server container not found"
 	fi
 	
-	# Send backup completion notification
-	log_progress "Sending backup completion notification..."
-	send_backup_notification "up" "backup-upload-complete"
-	
 	log_success "Backup cleanup completed"
 }
 
@@ -103,7 +85,7 @@ Usage: $SCRIPT_NAME <PHASE>
 
 PHASES:
   prepare    Prepare for backup (stop services, create DB dump)
-  cleanup    Cleanup after backup (start services, send notifications)
+  cleanup    Cleanup after backup (start services)
   help       Show this help message
 
 Examples:

@@ -112,7 +112,7 @@ in
       8000 # Portainer - TCP tunnel server for Edge agents
       9000 # Portainer - HTTP port (legacy/optional)
       9443 # Portainer - HTTPS port (primary)
-      3001 # Uptime Kuma - Service monitoring dashboard
+      3001 # Gatus - Service monitoring dashboard
       2283 # Immich - Photo management web interface
       8096 # Jellyfin - Media server web interface
       22000 # Syncthing - wily on the LAN; renoir and plumbus come over Tailscale
@@ -230,7 +230,8 @@ in
   # Copy docker-compose files and scripts to system locations
   environment.etc = {
     "homelab/portainer/docker-compose.yml".source = ./docker-compose/portainer.yml;
-    "homelab/uptime-kuma/docker-compose.yml".source = ./docker-compose/uptime-kuma.yml;
+    "homelab/gatus/docker-compose.yml".source = ./docker-compose/gatus.yml;
+    "homelab/gatus/config.yaml".source = ./docker-compose/gatus-config.yaml;
     "homelab/immich/docker-compose.yml".source = ./docker-compose/immich.yml;
     "homelab/immich/.env".source = ./docker-compose/immich.env;
     "homelab/jellyfin/docker-compose.yml".source = ./docker-compose/jellyfin.yml;
@@ -255,17 +256,17 @@ in
       wantedBy = [ "multi-user.target" ];
     };
 
-    homelab-uptime-kuma = {
-      description = "Homelab Uptime Kuma Service Monitoring Stack";
+    # Creates the container stopped; start it manually, e.g. in Portainer
+    homelab-gatus = {
+      description = "Homelab Gatus Service Monitoring Stack";
       after = [ "docker.service" ];
       requires = [ "docker.service" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        WorkingDirectory = "/etc/homelab/uptime-kuma";
-        ExecStart = "${pkgs.docker-compose}/bin/docker-compose up -d";
+        WorkingDirectory = "/etc/homelab/gatus";
+        ExecStart = "${pkgs.docker-compose}/bin/docker-compose up --no-start --force-recreate";
         ExecStop = "${pkgs.docker-compose}/bin/docker-compose down";
-        ExecReload = "${pkgs.docker-compose}/bin/docker-compose up -d --force-recreate";
         TimeoutStartSec = "300";
       };
       wantedBy = [ "multi-user.target" ];
