@@ -257,16 +257,17 @@ tailscale status
 - View banned IPs: `fail2ban-client status sshd`
 - Unban an IP: `fail2ban-client set sshd unbanip <IP>`
 
-### Start Gatus
+### Start Immich and Gatus
 
-Its container is created at boot but not started. Start it in Portainer, or
-over SSH:
+Their containers are created at boot but not started. Start them in Portainer
+(all four `immich_*` containers for Immich), or over SSH:
 
 ```sh
 docker start gatus
+docker start immich_redis immich_postgres immich_machine_learning immich_server
 ```
 
-It stays stopped after a reboot, or a rebuild that changes its service.
+They stay stopped after a reboot, or a rebuild that changes their service.
 
 ### Configure Cloudflare Tunnel
 

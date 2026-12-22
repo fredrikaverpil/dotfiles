@@ -301,6 +301,7 @@ in
       wantedBy = [ "multi-user.target" ];
     };
 
+    # Creates the containers stopped; start them manually, e.g. in Portainer
     homelab-immich = {
       description = "Homelab Immich Photo Management Stack";
       after = [ "docker.service" ];
@@ -314,10 +315,9 @@ in
           "${pkgs.coreutils}/bin/mkdir -p /mnt/homelab-data/services/immich/postgres"
           "${pkgs.coreutils}/bin/chown -R ${toString config.users.users.fredrik.uid}:${toString config.users.groups.users.gid} /mnt/homelab-data/services/immich"
         ];
-        ExecStart = "${pkgs.docker-compose}/bin/docker-compose up -d";
+        ExecStart = "${pkgs.docker-compose}/bin/docker-compose up --no-start --force-recreate";
         ExecStop = "${pkgs.docker-compose}/bin/docker-compose down";
-        ExecReload = "${pkgs.docker-compose}/bin/docker-compose up -d --force-recreate";
-        TimeoutStartSec = "600"; # Immich takes longer to start (ML models, etc.)
+        TimeoutStartSec = "600"; # Immich images take long to pull
       };
       wantedBy = [ "multi-user.target" ];
     };
