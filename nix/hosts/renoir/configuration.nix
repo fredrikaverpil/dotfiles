@@ -77,6 +77,14 @@
     gamescopeSession.enable = true;
   };
 
+  # The modules add what the plain packages lack: polkit unlock, and the setgid
+  # helpers for browser and CLI integration.
+  programs._1password.enable = true;
+  programs._1password-gui = {
+    enable = true;
+    polkitPolicyOwners = [ "fredrik" ];
+  };
+
   environment.sessionVariables = {
     # The Proton Pass app's SSH agent; the socket exists only while the app runs.
     SSH_AUTH_SOCK = "$HOME/.ssh/proton-pass-ssh-agent.sock";
