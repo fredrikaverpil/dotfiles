@@ -75,7 +75,6 @@ in
 
         # Homebrew-managed CLIs
         # "joshmedeski/sesh/sesh"
-        # "sst/tap/opencode"
         "socktainer"
         "pkgx"
         "proton-pass-cli"

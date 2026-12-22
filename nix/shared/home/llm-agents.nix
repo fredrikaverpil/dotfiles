@@ -8,7 +8,6 @@
 #   # In any config level (common.nix, darwin.nix, host/users/user.nix):
 #   llmAgents = [
 #     "claude-code"
-#     "opencode"
 #   ];
 {
   config,
@@ -26,13 +25,11 @@ in
     default = [ ];
     description = ''
       LLM agent CLIs to install from the numtide/llm-agents.nix flake input.
-      Each entry must be an attribute name in that flake's packages set
-      (e.g., "claude-code", "opencode"). Declarations merge across config
-      levels (common, platform, host).
+      Each entry must be an attribute name in that flake's packages set.
+      Declarations merge across config levels (common, platform, host).
     '';
     example = [
       "claude-code"
-      "opencode"
     ];
     apply = lib.unique;
   };

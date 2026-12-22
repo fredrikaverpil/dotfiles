@@ -21,7 +21,6 @@ in
     # across config levels; platform/host configs can add more)
     llmAgents = [
       "claude-code"
-      "opencode2"
       "pi"
     ];
 
