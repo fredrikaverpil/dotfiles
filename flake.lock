@@ -385,11 +385,11 @@
     },
     "nixpkgs-darwin-stable": {
       "locked": {
-        "lastModified": 1797719573,
-        "narHash": "sha256-8CTsmNZe+Oh+et/qGLELdyMpkzqGqx/Z5+itXBeQVwI=",
+        "lastModified": 1797883485,
+        "narHash": "sha256-Hf0ljydxqASs+dM0vVbjmpbCfQIld57xh77uz8IFcYI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "b0d2254668e0c2a844b4fdfbcc1706d2f204f75f",
+        "rev": "923944ccabcdbcafc867e7645b3b1cf3d65dfc8d",
         "type": "github"
       },
       "original": {
