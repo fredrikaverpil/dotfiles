@@ -127,7 +127,8 @@ Status values: `open`, `merged (unreleased)`, `released (drop the workaround)`,
 
 ## Outside kaizen
 
-Workarounds in the repository's `nix/` tree carried by kaizen hosts.
+Workarounds in the repository's `nix/` and `stow/` trees carried by kaizen
+hosts.
 
 ### Chromium and Electron fall back to basic_text on niri and umbriel
 
@@ -238,6 +239,19 @@ Workarounds in the repository's `nix/` tree carried by kaizen hosts.
   with `proton-lumo` (or `llmAgents = [ "proton-lumo" ]` in
   [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
   the directory.
+
+### Neovim aborts when a window in a background tab is changed
+
+- **Workaround:** `fix_cursorline` override in
+  [`sidekick.lua`](../../stow/shared/.config/nvim-fredrik/plugin/sidekick.lua),
+  which skips sidekick's window when it is in a background tab. Without it,
+  opening a tab from lazygit or codediff crashes Neovim while a sidekick CLI is
+  open.
+- **Upstream:**
+  [neovim#43432](https://github.com/neovim/neovim/issues/43432).
+- **Status:** open. Affects 0.12.5 through nightly.
+- **Drop when:** every host runs a Neovim release with the fix, and the script
+  in the issue exits with 0.
 
 ## Limitations
 

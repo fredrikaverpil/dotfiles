@@ -37,6 +37,16 @@ require("lazyload").on_vim_enter(function()
     },
   })
 
+  -- Neovim can abort when a window option is set in a background tab.
+  -- TODO: drop once https://github.com/neovim/neovim/issues/43432 is fixed.
+  local terminal = require("sidekick.cli.terminal")
+  local fix_cursorline = terminal.fix_cursorline
+  function terminal:fix_cursorline()
+    if self:win_valid() and vim.api.nvim_win_get_tabpage(self.win) == vim.api.nvim_get_current_tabpage() then
+      fix_cursorline(self)
+    end
+  end
+
   -- Keymaps
   local map = vim.keymap.set
 
