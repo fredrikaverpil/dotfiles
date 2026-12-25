@@ -26,7 +26,7 @@ map({ "n", "v", "x" }, "<leader>d", '"+d<CR>', { desc = "Delete to system clipbo
 
 -- plugins
 vim.pack.add({
-  { src = "https://github.com/echasnovski/mini.pick" },
+  { src = "https://github.com/nvim-mini/mini.pick" },
   { src = "https://github.com/neovim/nvim-lspconfig" },
 })
 require("mini.pick").setup()

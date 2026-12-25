@@ -2,7 +2,7 @@
   "plugins": {
     "mini.pick": {
       "rev": "51680e9d67bdf657209aaef4117a4dcc61e8428c",
-      "src": "https://github.com/echasnovski/mini.pick"
+      "src": "https://github.com/nvim-mini/mini.pick"
     },
     "nvim-lspconfig": {
       "rev": "408cf07b97535825cca6f1afa908d98348712ba6",

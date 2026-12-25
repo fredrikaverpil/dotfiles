@@ -115,7 +115,7 @@
     },
     "mini.ai": {
       "rev": "d73c36349aa7b0bab5f77ad71701a1d42211a1df",
-      "src": "https://github.com/echasnovski/mini.ai",
+      "src": "https://github.com/nvim-mini/mini.ai",
       "version": ">=0.0.0"
     },
     "mini.icons": {
