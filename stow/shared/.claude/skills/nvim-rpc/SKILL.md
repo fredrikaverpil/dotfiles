@@ -135,7 +135,7 @@ side effect instead of returning content.
 First, get the key paths via RPC (do this once per session):
 
 ```bash
-# Neovim data directory (plugin install root is <data>/lazy/ for lazy.nvim)
+# Neovim data directory (vim.pack installs plugins in <data>/site/pack/core/opt/)
 result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.fn.stdpath(\"data\")")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
 
 # Built-in Neovim docs
@@ -143,8 +143,8 @@ result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.fn.expand(\"$VIMRUNTI
 ```
 
 Then use standard tools (`fd`, `rg`, `Glob`, `Grep`) to search and `Read` to
-view the files. Search `<data>/lazy/*/doc/` for plugin docs and
-`<runtime>/doc/` for built-in docs.
+view the files. Search `<data>/site/pack/core/opt/*/doc/` for plugin
+docs and `<runtime>/doc/` for built-in docs.
 
 **Search help tags** (equivalent to `:h query<Tab>` completion):
 
@@ -155,7 +155,7 @@ result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.json.encode(vim.fn.ge
 ## Finding plugin source code
 
 **Search runtime files** (searches all runtime paths including user config,
-plugins, and `pack/*/start/*`):
+and loaded plugins):
 
 ```bash
 # Find Lua source files matching a keyword (e.g. "codediff", "neotest")
@@ -166,65 +166,48 @@ result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.json.encode(vim.api.n
 ```
 
 **Note:** `nvim_get_runtime_file` only searches **active** runtime paths.
-Lazy-loaded plugins that haven't been loaded yet won't appear. See the
-lazy.nvim section below for how to find those.
+Plugins that are installed but not loaded won't appear. See the vim.pack section
+below for how to find those.
 
 Then use `Read`, `Glob`, or `Grep` to explore the returned paths.
 
-## lazy.nvim
+## vim.pack
 
-The plugin manager [lazy.nvim](https://github.com/folke/lazy.nvim) uses its own
-directory layout, separate from Neovim's built-in `pack/` structure.
-
-### Plugin install directory
-
-Plugins are installed under `stdpath("data")/lazy/` (e.g.
-`~/.local/share/nvim-fredrik/lazy/<plugin-name>/`). This path is **not** part
-of the standard Neovim `packpath`.
+Plugins are managed with Neovim's built-in `vim.pack` (`:h vim.pack`), which
+installs them under `stdpath("data")/site/pack/core/opt/<plugin-name>/`.
 
 ### Finding plugins (loaded or not)
 
-The lazy.nvim API knows about all plugins regardless of whether they are loaded:
+`vim.pack.get()` knows about all installed plugins; `active` tells whether the
+config added them in this session:
 
 ```bash
 # Get a specific plugin's directory
-result=$(nvim --server "$NVIM" --remote-expr 'luaeval("require(\"lazy.core.config\").plugins[\"neotest\"].dir")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
+result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.pack.get({\"neotest\"}, {info = false})[1].path")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
 
 # List all plugins with their paths (JSON)
-result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.json.encode(vim.tbl_map(function(p) return {name = p.name, dir = p.dir, dev = p.dev or false} end, vim.tbl_values(require(\"lazy.core.config\").plugins)))")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
+result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.json.encode(vim.tbl_map(function(p) return {name = p.spec.name, path = p.path, active = p.active} end, vim.pack.get(nil, {info = false})))")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
 ```
 
-You can also search the install directory directly with `fd`/`Glob` using the
-`stdpath("data")/lazy/` path.
+### Local plugins
 
-### Dev plugins (`dev = true`)
-
-Plugins with `dev = true` in their spec are loaded from a local development
-path instead of the install directory.
+The config's `require("dev").load_local(<path>)` loads a plugin from a local
+checkout by prepending it to the runtimepath. `vim.pack.get()` doesn't list it,
+or lists an installed copy that isn't the one running. The first match of
+`nvim_get_runtime_file` is what runs:
 
 ```bash
-# Get the dev path from lazy.nvim config
-result=$(nvim --server "$NVIM" --remote-expr 'luaeval("require(\"lazy.core.config\").options.dev.path")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
-
-# Check if a specific plugin is using dev mode
-result=$(nvim --server "$NVIM" --remote-expr 'luaeval("require(\"lazy.core.config\").plugins[\"codediff.nvim\"].dev")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
+result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.api.nvim_get_runtime_file(\"lua/neotest-golang/init.lua\", false)[1]")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
 ```
 
-A dev plugin's source lives at `<dev.path>/<plugin-name>` (e.g. if dev.path is
-`~/code/public`, then `codediff.nvim` with `dev = true` loads from
-`~/code/public/codediff.nvim`). The plugin's `.dir` field in the lazy API
-already reflects this.
+### Plugin configuration
 
-### Plugin specs (lazy config files)
-
-Plugin specifications (the Lua files that configure which plugins to load) live
-in the Neovim config directory, not in the install directory. Search there when
-you need to find how a plugin is configured:
+The `vim.pack.add()` calls and each plugin's setup live in the Neovim config
+directory, mostly in `plugin/`. Search there when you need to find how a plugin
+is configured:
 
 ```bash
-# Find plugin spec files
 result=$(nvim --server "$NVIM" --remote-expr 'luaeval("vim.fn.stdpath(\"config\")")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
-# Then use Glob/Grep to search the returned config path
 ```
 
 ## Stale LSP diagnostics
@@ -242,7 +225,7 @@ result=$(nvim --server "$NVIM" --remote-expr 'execute("lua vim.api.nvim_buf_call
 2. **Restart the LSP** — if diagnostics are still stale after reloading:
 
 ```bash
-result=$(nvim --server "$NVIM" --remote-expr 'execute("LspRestart")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
+result=$(nvim --server "$NVIM" --remote-expr 'execute("lsp restart")') && echo "$result" | grep -v '^Warning: Using NVIM_APPNAME='
 ```
 
 After restarting, wait ~10 seconds for the LSP server to re-index before
@@ -261,8 +244,3 @@ querying diagnostics again.
   typing) whenever possible.
 - Always use command substitution + `grep -v` to suppress the `NVIM_APPNAME`
   warning (see Prerequisites).
-
-## Workflows
-
-For common Neovim workflows (LSP interaction, debugging, plugin management),
-see the `references/` directory.
