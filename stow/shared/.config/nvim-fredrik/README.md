@@ -181,6 +181,9 @@ Use the `:Pack` TUI or the built-in commands:
   launch.
 - **Update**: `:lua vim.pack.update()` — review in confirmation buffer, `:w` to
   apply.
+- **Reviewed update**: the `nvim-plugins-update` skill reviews the plugins' diffs
+  and bumps the lockfile. To apply it: `:restart` (Neovim reads the lockfile
+  once per session), `:packupdate ++lockfile`, `:restart`.
 - **Lockfile**: `nvim-pack-lock.json` — commit to VCS for reproducible installs.
 
 ## Adding new language support

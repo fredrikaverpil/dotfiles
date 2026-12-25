@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Starts Neovim on copies, under RUN/smoke-LABEL/: of the config with the
+# working tree's lockfile, and of the installed plugins. Checks out the
+# lockfile's revisions there, which fires the config's PackChanged hooks with
+# their installs (go, uv) redirected into the copy; then starts again, opens
+# a Lua and a Markdown file, and collects errors and warnings. The live
+# install and running editors are untouched.
+#
+# Runs plugin code: smoke only revisions the review cleared. The first run in
+# RUN is the baseline; later runs print what's new against it.
+#
+# Usage: smoke RUN
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+[[ $# == 1 ]] || die "usage: smoke RUN"
+init "$1"
+
+base=$run/smoke-0
+s=$base
+[[ -e $base/status ]] && s=$run/smoke-$(date +%H%M%S)
+rm -rf "$s"
+mkdir -p "$s"/{config,data,state,cache,bin,uv}
+cp -a "$config" "$s/config/$app"
+cp -a --reflink=auto "${pack_dir%/site/pack/core/opt}" "$s/data/$app"
+
+# phase NAME: runs smoke.lua's NAME phase; its stderr is the phase's log.
+# MISE_CONFIG_DIR: with the XDG dirs moved, mise's shims take the global config
+# for an untrusted project one and refuse to run.
+phase() {
+  env -u NVIM -u NVIM_LISTEN_ADDRESS -u NVIM_LOG_FILE \
+    NVIM_APPNAME="$app" XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
+    XDG_STATE_HOME="$s/state" XDG_CACHE_HOME="$s/cache" \
+    MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}" \
+    GOBIN="$s/bin" UV_TOOL_DIR="$s/uv" UV_TOOL_BIN_DIR="$s/bin" \
+    SMOKE_PHASE="$1" SMOKE_OUT="$s" \
+    timeout 900 nvim --headless -c "luafile $scripts/smoke.lua" >"$s/$1.out" 2>"$s/$1.log"
+}
+
+status=ok
+phase sync || status="sync failed ($s/sync.log)"
+[[ $status == ok ]] && { phase check || status="check failed ($s/check.log)"; }
+echo "$status" >"$s/status"
+
+# Drops what differs per run: vim.pack's progress, temp paths, times, pids.
+norm() {
+  { cat "$@" 2>/dev/null || true; } | sed -E 's/vim\.pack: +[0-9]+%/\n&/g' | { grep -Ev '^vim\.pack: +[0-9]+%' || true; } |
+    sed -E "s|$s|RUN|g; s/[0-9]+(\.[0-9]+)?m?s\b/N/g; s/\bpid [0-9]+/pid N/g" | sed '/^$/d' | sort -u
+}
+norm "$s"/sync.log "$s"/sync.errors >"$s/sync.norm"
+norm "$s"/check.log "$s"/check.errors >"$s/check.norm"
+
+echo "$(basename "$s"): $status"
+for p in sync check; do
+  if [[ $s == "$base" ]]; then
+    echo "  $p: $(wc -l <"$s/$p.norm") error and warning lines"
+  else
+    new=$(comm -13 "$base/$p.norm" "$s/$p.norm")
+    echo "  $p: $(printf '%s' "$new" | grep -c . || true) new lines against the baseline"
+    printf '%s\n' "$new" | sed '/^$/d; s/^/    /' | head -20
+  fi
+done
+[[ -s $s/mismatch ]] && sed 's/^/  not at the lockfile: /' "$s/mismatch"
+[[ -s $s/children ]] && sed 's/^/  still running after the hooks: /' "$s/children"
+echo "  full: $s/"

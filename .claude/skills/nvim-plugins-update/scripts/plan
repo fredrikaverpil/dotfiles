@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Fetches every plugin in the committed lockfile into a bare clone in RUN and
+# picks the revision to update it to, as vim.pack would: the greatest semver tag
+# in the plugin's version range, else the tip of its branch. Prints a terse
+# summary; the full plan is RUN/plan.json, the forge data RUN/meta/NAME/.
+#
+# Usage: plan RUN [NAME...]
+#
+# Reads git objects and forge metadata only: no plugin code runs, and no
+# checkout is made.
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+[[ $# -ge 1 ]] || die "usage: plan RUN [NAME...]"
+init "$1"
+shift
+
+git show "HEAD:$lockfile" >"$run/lock.json"
+names=("$@")
+if [[ ${#names[@]} == 0 ]]; then
+  mapfile -t names < <(jq -r '.plugins | keys[]' "$run/lock.json")
+fi
+for n in "${names[@]}"; do
+  jq -e --arg n "$n" '.plugins[$n]' "$run/lock.json" >/dev/null || die "$n is not in the lockfile"
+done
+mkdir -p "$run/repos" "$run/meta"
+
+# github OWNER REPO META BRANCH: repo and branch activity.
+github() {
+  local o=$1 r=$2 meta=$3 branch=$4
+  gh api "repos/$o/$r" --jq '{full_name, archived, default_branch}' >"$meta/repo.json" 2>>"$meta/forge.log" ||
+    rm -f "$meta/repo.json"
+  if [[ -n $branch ]]; then
+    # Server-side push times for the last 30 days, newest first.
+    gh api --paginate "repos/$o/$r/activity?ref=refs/heads/$branch&time_period=month&per_page=100" \
+      --jq '.[] | {ts: .timestamp, type: .activity_type, before, after, actor: .actor.login}' \
+      >"$meta/activity.jsonl" 2>>"$meta/forge.log" || true
+  fi
+}
+
+# codeberg OWNER REPO META BRANCH: the same from Forgejo's API, whose
+# feed has no before-revision and spans the last 150 events of any kind.
+codeberg() {
+  local meta=$3 branch=$4 api=https://codeberg.org/api/v1/repos/$1/$2 page
+  curl -sf "$api" | jq '{full_name, archived, default_branch}' >"$meta/repo.json" 2>>"$meta/forge.log" ||
+    rm -f "$meta/repo.json"
+  for page in 1 2 3; do
+    curl -sf "$api/activities/feeds?limit=50&page=$page" || break
+  done | jq -c --arg ref "refs/heads/$branch" '.[]
+    | (.content | try fromjson catch null) as $c
+    | if .ref_name == $ref and .op_type == "commit_repo" then
+        {ts: .created, type: "push", before: null, after: ($c.HeadCommit.Sha1? // $c.Commits[0].Sha1? // null), actor: .act_user.login}
+      else empty end' >"$meta/activity.jsonl" 2>>"$meta/forge.log" || true
+}
+
+# fetch NAME: fetches NAME's repo and forge data into RUN.
+fetch() {
+  local name=$1 meta=$run/meta/$1 dir=$run/repos/$1.git src version branch="" path
+  rm -rf "$meta"
+  mkdir -p "$meta"
+  src=$(jq -r --arg n "$name" '.plugins[$n].src' "$run/lock.json")
+  version=$(jq -r --arg n "$name" '.plugins[$n].version // ""' "$run/lock.json")
+
+  if [[ -d $dir ]]; then
+    git -C "$dir" remote set-url origin "$src" &&
+      git -C "$dir" fetch --quiet --prune --force --tags origin '+refs/heads/*:refs/heads/*' >"$meta/fetch.log" 2>&1
+  else
+    git clone --quiet --bare --filter=blob:none "$src" "$dir" >"$meta/fetch.log" 2>&1
+  fi || {
+    echo "fetch failed ($meta/fetch.log)" >"$meta/error"
+    return 0
+  }
+  git -C "$dir" ls-remote --symref origin HEAD 2>>"$meta/fetch.log" |
+    awk '$1 == "ref:" { sub("^refs/heads/", "", $2); print $2 }' >"$meta/remote_head"
+  # What this host runs, and the default branch vim.pack installed it with.
+  if [[ -d $pack_dir/$name ]]; then
+    git -C "$pack_dir/$name" rev-parse HEAD >"$meta/installed_rev" 2>/dev/null || true
+    git -C "$pack_dir/$name" rev-parse --abbrev-ref origin/HEAD 2>/dev/null | sed 's|^origin/||' >"$meta/installed_branch" || true
+  fi
+
+  case $version in
+  "'"*"'")
+    if git -C "$dir" show-ref --verify --quiet "refs/heads/${version:1:-1}"; then
+      branch=${version:1:-1}
+    fi
+    ;;
+  *) branch=$(<"$meta/remote_head") ;;
+  esac
+
+  path=${src#https://*/}
+  path=${path%/}
+  path=${path%.git}
+  if rg -q -F "$path" "$config" -g '*.lua' -g '*.vim'; then
+    touch "$meta/in_config"
+  fi
+  case $src in
+  https://github.com/*) github "${path%%/*}" "${path#*/}" "$meta" "$branch" ;;
+  https://codeberg.org/*) codeberg "${path%%/*}" "${path#*/}" "$meta" "$branch" ;;
+  esac
+}
+
+for n in "${names[@]}"; do
+  while [[ $(jobs -rp | wc -l) -ge 8 ]]; do
+    wait -n || true
+  done
+  fetch "$n" &
+done
+wait
+
+env -u NVIM_APPNAME nvim --clean -l "$scripts/plan.lua" "$run" "${names[@]}"

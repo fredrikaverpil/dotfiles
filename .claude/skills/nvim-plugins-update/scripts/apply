@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Writes the planned target revisions of NAME... into the working tree's
+# lockfile, formatted as vim.pack writes it (2-space JSON, sorted keys).
+# Checks nothing out: `smoke` does, or `:restart` then `:packupdate ++lockfile`.
+#
+# Usage: apply RUN NAME...
+
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$0")/lib.sh"
+
+[[ $# -ge 2 ]] || die "usage: apply RUN NAME..."
+init "$1"
+shift
+[[ -e $run/plan.json ]] || die "no plan in $run; run: plan $run"
+
+for name in "$@"; do
+  [[ $(plan_get "$name" status) == update ]] || die "$name has no planned update"
+  old=$(plan_get "$name" old)
+  new=$(plan_get "$name" target)
+  [[ $(jq -r --arg n "$name" '.plugins[$n].rev' "$lockfile") == "$old" ]] ||
+    die "$name: the lockfile no longer has the planned old rev ${old:0:8}"
+  jq --indent 2 -S --arg n "$name" --arg r "$new" '.plugins[$n].rev = $r' "$lockfile" >"$run/lock.tmp"
+  mv "$run/lock.tmp" "$lockfile"
+  echo "$name: ${old:0:8} → ${new:0:8}"
+done
