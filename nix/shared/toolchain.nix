@@ -57,10 +57,10 @@ with unstable;
   shfmt # bash
   stylua # lua
   superhtml # html
-  taplo # toml
   templ # templ
   terraform-ls # terraform
   tflint # terraform
+  tombi # toml
   ts_query_ls # query
   vtsls # typescript
   yaml-language-server # yaml
