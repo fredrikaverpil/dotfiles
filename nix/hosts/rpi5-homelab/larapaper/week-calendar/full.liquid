@@ -17,6 +17,7 @@
   .wk-bar { margin: 0 3px; padding: 3px 6px; background: #ddd; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wk-cols { flex: 1; min-height: 0; }
   .wk-col { min-height: 0; overflow: hidden; padding: 6px 4px 0; border-left: 1px solid #aaa; }
+  .wk-col.monday { border-left: 4px solid #000; }
   .wk-col:first-child { border-left: 0; }
   .wk-ev { padding: 1px 0 1px 7px; margin-bottom: 9px; font-size: 16px; }
   .wk-time { font-size: 14px; font-weight: 700; }
@@ -70,7 +71,9 @@
 
   var today = local(now).day;
   var monday = today - ((new Date(today).getUTCDay() + 6) % 7) * DAY;
-  var sunday = monday + 6 * DAY;
+  // On weekends the view starts today, to show the coming weekdays.
+  var viewStart = today - monday >= 5 * DAY ? today : monday;
+  var viewEnd = viewStart + 6 * DAY;
 
   // ISO 8601: a week belongs to the year its Thursday is in.
   function isoWeek(start) {
@@ -100,7 +103,7 @@
       if (ev.all_day) {
         var first = dateOnly(ev.DTSTART);
         var last = Math.max(first, dateOnly(ev.DTEND) - DAY);
-        if (first <= sunday && last >= monday) {
+        if (first <= viewEnd && last >= viewStart) {
           allDay.push({ first: first, last: last, title: title, calendar: calendar });
         }
         return;
@@ -111,7 +114,7 @@
       var to = local(end);
       // An event ending at midnight does not reach into the next day.
       var lastDay = end > start ? local(new Date(end - 1)).day : from.day;
-      for (var day = Math.max(from.day, monday); day <= Math.min(lastDay, sunday); day += DAY) {
+      for (var day = Math.max(from.day, viewStart); day <= Math.min(lastDay, viewEnd); day += DAY) {
         var starts = day === from.day;
         var ends = day === lastDay;
         timed.push({
@@ -127,9 +130,10 @@
   timed.sort(function (a, b) { return a.sort - b.sort || a.calendar - b.calendar; });
 
   var head = el('wk-head', '', root);
-  el('wk-week', (locale.slice(0, 2) === 'sv' ? 'Vecka ' : 'Week ') + isoWeek(monday), head);
-  el('wk-range', format(monday, { day: 'numeric', month: 'long' }) + ' – '
-    + format(sunday, { day: 'numeric', month: 'long', year: 'numeric' }), head);
+  el('wk-week', (locale.slice(0, 2) === 'sv' ? 'Vecka ' : 'Week ') + isoWeek(monday)
+    + (viewStart > monday ? '–' + isoWeek(monday + 7 * DAY) : ''), head);
+  el('wk-range', format(viewStart, { day: 'numeric', month: 'long' }) + ' – '
+    + format(viewEnd, { day: 'numeric', month: 'long', year: 'numeric' }), head);
   var legend = el('wk-legend', '', head);
   feeds.forEach(function (_, i) {
     var item = document.createElement('span');
@@ -148,23 +152,23 @@
 
   var lanes = [];
   allDay.forEach(function (ev) {
-    var from = Math.max(ev.first, monday);
-    var to = Math.min(ev.last, sunday);
+    var from = Math.max(ev.first, viewStart);
+    var to = Math.min(ev.last, viewEnd);
     var lane = 0;
     while (lanes[lane] >= from) lane++;
     lanes[lane] = to;
     var bar = el('wk-bar wk-c' + (ev.calendar % STYLES) + (ev.last < today ? ' wk-past' : ''), ev.title, bars);
     bar.style.gridRow = lane + 1;
-    bar.style.gridColumn = ((from - monday) / DAY + 1) + ' / ' + ((to - monday) / DAY + 2);
+    bar.style.gridColumn = ((from - viewStart) / DAY + 1) + ' / ' + ((to - viewStart) / DAY + 2);
   });
 
   var columns = [];
-  for (var day = monday; day <= sunday; day += DAY) {
+  for (var day = viewStart; day <= viewEnd; day += DAY) {
     var name = el('wk-day' + (day === today ? ' today' : ''), format(day, { weekday: 'short' }), days);
     var number = document.createElement('b');
     number.textContent = new Date(day).getUTCDate();
     name.appendChild(number);
-    var col = el('wk-col', '', cols);
+    var col = el('wk-col' + (new Date(day).getUTCDay() === 1 ? ' monday' : ''), '', cols);
     columns.push(col);
     timed.filter(function (ev) { return ev.day === day; }).forEach(function (ev) {
       var node = el('wk-ev wk-c' + (ev.calendar % STYLES) + (ev.past ? ' wk-past' : ''), '', col);
