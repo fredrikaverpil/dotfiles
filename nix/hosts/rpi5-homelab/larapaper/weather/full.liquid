@@ -1,0 +1,455 @@
+{% assign s = trmnl.plugin_settings.custom_fields_values %}
+<style>
+  .wx { width: 100%; height: 100%; box-sizing: border-box; padding: 16px 20px 12px; display: flex; flex-direction: column; color: #000; line-height: 1.2; }
+  .wx * { box-sizing: border-box; }
+  .wx svg { display: block; flex: none; }
+  .wx-head { display: flex; align-items: center; gap: 20px; font-size: 20px; white-space: nowrap; }
+  .wx-place { font-size: 34px; font-weight: 700; margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
+  .wx-sun { display: flex; align-items: center; gap: 6px; }
+  .wx-now { display: flex; align-items: center; gap: 24px; padding: 6px 0 12px; }
+  .wx-temp { font-size: 108px; font-weight: 700; line-height: 1; }
+  .wx-sky { flex: 1; min-width: 0; font-size: 28px; font-weight: 600; }
+  .wx-feels { font-size: 20px; font-weight: 400; padding-top: 4px; }
+  .wx-facts { display: grid; grid-template-columns: auto auto; gap: 7px 20px; font-size: 20px; }
+  .wx-value { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 700; }
+  .wx-alert { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 5px 10px; border: 2px solid #000; font-size: 20px; font-weight: 600; }
+  .wx-alert.severe { background: #000; color: #fff; }
+  .wx-error { padding: 0 0 8px; font-size: 20px; font-weight: 700; }
+  .wx-title { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 2px solid #000; font-size: 18px; }
+  .wx-title b { font-size: 20px; margin-right: auto; }
+  .wx-line { width: 26px; border-top: 4px solid #000; margin-left: 12px; }
+  .wx-box { width: 16px; height: 16px; background: #aaa; margin-left: 12px; }
+  .wx-chart { flex: 1; min-height: 0; overflow: hidden; }
+  .wx-chart text { font-size: 16px; fill: #000; }
+  .wx-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 2px solid #000; padding-top: 10px; }
+  .wx-day { display: flex; flex-direction: column; align-items: center; border-left: 1px solid #aaa; font-size: 18px; }
+  .wx-day:first-child { border-left: 0; }
+  .wx-name { font-size: 20px; font-weight: 700; }
+  .wx-day svg { margin: 4px 0 2px; }
+  .wx-high { font-size: 24px; }
+  .wx-foot { padding-top: 10px; font-size: 14px; }
+</style>
+<div class="wx" id="wx"
+  data-payload="{{ data | json | escape }}"
+  data-place="{{ s.place | escape }}"
+  data-latitude="{{ s.latitude | escape }}"
+  data-longitude="{{ s.longitude | escape }}"
+  data-zone="{{ s.time_zone | default: trmnl.user.time_zone_iana | default: "UTC" | escape }}"
+  data-locale="{{ s.locale | default: "en-GB" | escape }}"
+  data-now="{{ trmnl.system.timestamp_utc }}"></div>
+<script>
+(function () {
+  var root = document.getElementById('wx');
+  var set = root.dataset;
+  var zone = set.zone;
+  var locale = set.locale;
+  var sv = locale.slice(0, 2) === 'sv';
+  var now = Number(set.now) * 1000;
+  var HOUR = 3600000;
+  var DAY = 24 * HOUR;
+  // As kaizen's WeatherModel.js: the outlook window and its thresholds, m/s and %.
+  var OUTLOOK_HOURS = 12;
+  var WIND_WARNING = 14, WIND_ALERT = 17, GUST_WARNING = 21, GUST_ALERT = 25;
+  var THUNDER_WARNING = 30;
+  var MAX_ALERTS = 3;
+
+  function t(en, swedish) { return sv ? swedish : en; }
+  function el(cls, text, parent) {
+    var node = document.createElement('div');
+    node.className = cls;
+    if (text) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function isNumber(value) { return typeof value === 'number' && isFinite(value); }
+  function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+  function degrees(value) { return isNumber(value) ? Math.round(value) + '°' : '--'; }
+  function decimal(value) {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
+  }
+  function format(time, options) {
+    options.timeZone = zone;
+    return new Intl.DateTimeFormat(locale, options).format(new Date(time));
+  }
+  function clock(time) { return format(time, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+
+  // Days are UTC midnights, so arithmetic on them never meets a clock change.
+  var parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  });
+  function local(time) {
+    var p = {};
+    parts.formatToParts(new Date(time)).forEach(function (x) { p[x.type] = x.value; });
+    return { day: Date.UTC(p.year, p.month - 1, p.day), hour: Number(p.hour) };
+  }
+  var today = local(now).day;
+  function stamp(time) {
+    var day = local(time).day === today ? '' : format(time, { weekday: 'short' }) + ' ';
+    return day + clock(time);
+  }
+
+  // Icons, on a 64 px square.
+  var CLOUD = '<path d="M18 50h30a11 11 0 0 0 2-21.8A16 16 0 0 0 19.5 26 12 12 0 0 0 18 50z" fill="#fff"/>';
+  function moved(x, y, scale, body) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + scale + ')">' + body + '</g>';
+  }
+  function sun() {
+    var rays = '';
+    for (var i = 0; i < 8; i++) rays += '<path d="M32 6v7" transform="rotate(' + i * 45 + ' 32 32)"/>';
+    return '<circle cx="32" cy="32" r="12" fill="#fff"/>' + rays;
+  }
+  var MOON = '<path d="M27 11a22 22 0 1 0 26 28A19 19 0 0 1 27 11z" fill="#000"/>';
+  var BOLT = '<path d="M35 38l-9 12h9l-4 11 13-15h-9l5-8z" fill="#000" stroke-width="1"/>';
+  function drop(x) { return '<path d="M' + x + ' 47l-4 11"/>'; }
+  function flake(x) {
+    var arms = '';
+    [0, 60, 120].forEach(function (a) {
+      arms += '<path stroke-width="2.5" d="M' + x + ' 47v11" transform="rotate(' + a + ' ' + x + ' 52.5)"/>';
+    });
+    return arms;
+  }
+  function icon(symbol, size) {
+    var base = String(symbol || '').split('_')[0];
+    var night = /_(night|polartwilight)/.test(symbol);
+    var high = moved(0, -10, 1, CLOUD);
+    var body = '';
+    var at = base.indexOf('light') === 0 ? [24, 42] : base.indexOf('heavy') === 0 ? [15, 27, 39, 51] : [20, 33, 46];
+    if (!base) body = '';
+    else if (base.indexOf('thunder') >= 0) body = high + BOLT;
+    else if (base.indexOf('sleet') >= 0) body = high + drop(22) + flake(42);
+    else if (base.indexOf('snow') >= 0) body = high + at.map(flake).join('');
+    else if (base.indexOf('rain') >= 0) body = high + at.map(drop).join('');
+    else if (base === 'fog') body = high + '<path d="M10 49h44M16 58h32"/>';
+    else if (base === 'partlycloudy') {
+      body = moved(24, 2, 0.6, night ? MOON : sun()) + moved(-3, 8, 0.95, CLOUD);
+    } else if (base === 'clearsky' || base === 'fair') body = night ? MOON : sun();
+    else body = CLOUD;
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 64 64" fill="none" stroke="#000"'
+      + ' stroke-width="4" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+  }
+
+  // MET compounds its symbols freely and misspells two as "lights...".
+  function condition(symbol) {
+    var base = String(symbol || '').split('_')[0];
+    if (!base) return '';
+    var plain = {
+      clearsky: t('Clear sky', 'Klart'), fair: t('Fair', 'Mest klart'),
+      partlycloudy: t('Partly cloudy', 'Halvklart'), cloudy: t('Cloudy', 'Molnigt'), fog: t('Fog', 'Dimma')
+    };
+    if (plain[base]) return plain[base];
+    var thunder = base.indexOf('thunder') >= 0;
+    var showers = base.indexOf('showers') >= 0;
+    var weight = base.indexOf('light') === 0 ? 0 : base.indexOf('heavy') === 0 ? 1 : -1;
+    var type = base.indexOf('sleet') >= 0 ? 1 : base.indexOf('snow') >= 0 ? 2 : 0;
+    var text;
+    if (sv) {
+      text = (showers ? ['regnskurar', 'skurar av snöblandat regn', 'snöbyar']
+        : ['regn', 'snöblandat regn', 'snöfall'])[type];
+      if (weight >= 0) text = (showers ? ['lätta ', 'kraftiga '] : ['lätt ', 'kraftigt '])[weight] + text;
+    } else {
+      text = ['rain', 'sleet', 'snow'][type] + (showers ? ' showers' : '');
+      if (weight >= 0) text = ['light ', 'heavy '][weight] + text;
+    }
+    return capital(text + (thunder ? t(' and thunder', ' och åska') : ''));
+  }
+
+  function symbolOf(entry) {
+    var next = entry.data.next_1_hours || entry.data.next_6_hours || entry.data.next_12_hours;
+    return next && next.summary ? String(next.summary.symbol_code || '') : '';
+  }
+
+  function readSeries(forecast) {
+    var series = forecast && forecast.properties && forecast.properties.timeseries;
+    return (Array.isArray(series) ? series : []).map(function (entry) {
+      var data = entry.data || {};
+      return { time: Date.parse(entry.time), data: data, instant: (data.instant && data.instant.details) || {} };
+    }).filter(function (entry) { return isFinite(entry.time); });
+  }
+
+  // The latest entry that has started: MET keeps elapsed hours at the head.
+  function currentFrom(series) {
+    var started = series.filter(function (entry) { return entry.time <= now; });
+    return started[started.length - 1] || series[0];
+  }
+
+  // Hourly entries from the hour under way.
+  function hoursFrom(series, count) {
+    return series.filter(function (entry) {
+      return entry.data.next_1_hours && entry.time + HOUR > now;
+    }).slice(0, count);
+  }
+  function rainOf(entry) {
+    var details = entry.data.next_1_hours.details || {};
+    return isNumber(details.precipitation_amount) ? details.precipitation_amount : null;
+  }
+
+  function highest(values) {
+    values = values.filter(isNumber);
+    return values.length ? Math.max.apply(null, values) : null;
+  }
+  function total(values) {
+    values = values.filter(isNumber);
+    return values.length ? values.reduce(function (a, b) { return a + b; }, 0) : null;
+  }
+
+  function outlookFrom(hours) {
+    return {
+      rain: total(hours.map(rainOf)),
+      wind: highest(hours.map(function (h) { return h.instant.wind_speed; })),
+      // Gusts and thunder probability exist only inside MET's Nordic model.
+      gust: highest(hours.map(function (h) { return h.instant.wind_speed_of_gust; })),
+      thunder: highest(hours.map(function (h) {
+        return (h.data.next_1_hours.details || {}).probability_of_thunder;
+      })),
+      thunderSymbol: hours.some(function (h) { return symbolOf(h).indexOf('thunder') >= 0; })
+    };
+  }
+
+  function risksOf(outlook) {
+    var risks = [];
+    var wind = outlook.wind || 0;
+    var gust = outlook.gust || 0;
+    var severe = wind >= WIND_ALERT || gust >= GUST_ALERT;
+    if (severe || wind >= WIND_WARNING || gust >= GUST_WARNING) {
+      var name = wind >= WIND_ALERT ? t('Gale, ', 'Hård vind, ')
+        : wind >= WIND_WARNING ? t('Near gale, ', 'Hård vind, ') : t('Strong wind, ', 'Kraftiga byar, ');
+      risks.push({
+        severe: severe,
+        text: name + (outlook.gust !== null ? t('gusts up to ', 'byvind upp till ') + Math.round(gust)
+          : t('up to ', 'upp till ') + Math.round(wind)) + ' m/s'
+      });
+    }
+    if ((outlook.thunder || 0) >= THUNDER_WARNING || outlook.thunderSymbol) {
+      risks.push({ severe: false, text: t('Risk of thunder', 'Risk för åska') });
+    }
+    return risks;
+  }
+
+  // Ray casting; GeoJSON positions are [longitude, latitude].
+  function inRing(ring, x, y) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[i], b = ring[j];
+      if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+  function contains(geometry, x, y) {
+    if (!geometry || !geometry.coordinates) return false;
+    var polygons = geometry.type === 'Polygon' ? [geometry.coordinates]
+      : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
+    // The first ring is the outline, the rest are holes.
+    return polygons.some(function (rings) {
+      return rings.length > 0 && inRing(rings[0], x, y)
+        && !rings.slice(1).some(function (hole) { return inRing(hole, x, y); });
+    });
+  }
+
+  // SMHI's warnings here in the next hours, worst first. MESSAGE, for
+  // long-running notices, has no rank and is left out.
+  function warningsFrom(list) {
+    var ranks = { YELLOW: 1, ORANGE: 2, RED: 3 };
+    var x = parseFloat(set.longitude.replace(',', '.'));
+    var y = parseFloat(set.latitude.replace(',', '.'));
+    var found = [];
+    list.forEach(function (warning) {
+      (warning.warningAreas || []).forEach(function (area) {
+        var level = area.warningLevel || {};
+        var shape = area.area || {};
+        var start = Date.parse(area.approximateStart);
+        var end = Date.parse(area.approximateEnd);
+        if (!ranks[level.code]) return;
+        // Sea districts can reach over the coast.
+        if (shape.properties && shape.properties.code === 'SWE_SEA_DISTRICTS') return;
+        if (start >= now + OUTLOOK_HOURS * HOUR || end <= now) return;
+        if (!contains(shape.geometry, x, y)) return;
+        var event = area.eventDescription || warning.event || {};
+        var when = start > now ? t(', from ', ', från ') + stamp(start)
+          : end ? t(', until ', ', till ') + stamp(end) : '';
+        var severity = level[t('en', 'sv')] || capital(level.code.toLowerCase());
+        found.push({
+          rank: ranks[level.code], start: start || 0, severe: ranks[level.code] > 1,
+          text: severity + t(' warning: ', ' varning: ')
+            + String(event[t('en', 'sv')] || event.sv || '').toLowerCase() + when
+        });
+      });
+    });
+    return found.sort(function (a, b) { return b.rank - a.rank || a.start - b.start; });
+  }
+
+  // MET has no daily summary. Its steps are hourly at first, then six hours,
+  // whose own extremes catch peaks between them.
+  function daysFrom(series) {
+    var days = [];
+    var byDay = {};
+    series.forEach(function (entry, i) {
+      var at = local(entry.time);
+      if (at.day <= today) return;
+      var day = byDay[at.day];
+      if (!day) {
+        day = byDay[at.day] = { day: at.day, high: null, low: null, rain: null, symbol: '', distance: Infinity };
+        days.push(day);
+      }
+      var hourly = i + 1 < series.length && series[i + 1].time - entry.time === HOUR;
+      var next = (hourly ? entry.data.next_1_hours : entry.data.next_6_hours) || {};
+      var details = next.details || {};
+      [entry.instant.air_temperature].concat(hourly ? [] : [details.air_temperature_max, details.air_temperature_min])
+        .filter(isNumber).forEach(function (value) {
+          day.high = day.high === null ? value : Math.max(day.high, value);
+          day.low = day.low === null ? value : Math.min(day.low, value);
+        });
+      if (isNumber(details.precipitation_amount)) day.rain = (day.rain || 0) + details.precipitation_amount;
+      // The sky closest to midday stands for the whole day.
+      var symbol = symbolOf(entry);
+      var distance = Math.abs(at.hour - 12);
+      if (symbol && distance < day.distance) {
+        day.distance = distance;
+        day.symbol = symbol;
+      }
+    });
+    return days.slice(0, 6);
+  }
+
+  function drawChart(box, hours) {
+    var points = hours.filter(function (h) { return isNumber(h.instant.air_temperature); });
+    if (points.length < 2) return;
+    var width = box.clientWidth, height = box.clientHeight;
+    var left = 40, right = width - 68, top = 48, bottom = height - 28;
+    var first = hours[0].time;
+    var step = (right - left) / 24;
+    function x(time) { return left + ((time - first) / HOUR) * step; }
+
+    var temps = points.map(function (h) { return h.instant.air_temperature; });
+    var low = Math.min.apply(null, temps), high = Math.max.apply(null, temps);
+    var tick = high - low > 16 ? 5 : 2;
+    var from = Math.floor(low / tick) * tick, to = Math.ceil(high / tick) * tick;
+    while (to - from < tick * 3) { from -= tick; if (to - from < tick * 3) to += tick; }
+    function y(value) { return bottom - ((value - from) / (to - from)) * (bottom - top); }
+
+    var svg = '';
+    var most = Math.max(2, Math.ceil(highest(hours.map(rainOf)) || 0));
+    var wet = hours.some(function (h) { return rainOf(h) > 0; });
+    hours.slice(0, 24).forEach(function (h) {
+      var size = ((rainOf(h) || 0) / most) * (bottom - top);
+      if (size > 0) svg += '<rect x="' + (x(h.time) + 3) + '" y="' + (bottom - size) + '" width="' + (step - 6)
+        + '" height="' + size + '" fill="#aaa"/>';
+    });
+    if (wet) [most / 2, most].forEach(function (value) {
+      var at = bottom - (value / most) * (bottom - top);
+      svg += '<text x="' + (right + 6) + '" y="' + (at + 5) + '">' + decimal(value) + ' mm</text>';
+    });
+    for (var value = from; value <= to; value += tick) {
+      svg += '<path d="M' + left + ' ' + y(value) + 'H' + right + '" stroke="' + (value === 0 ? '#000' : '#bbb')
+        + '" stroke-width="1"/><text x="' + (left - 8) + '" y="' + (y(value) + 5) + '" text-anchor="end">'
+        + value + '°</text>';
+    }
+    hours.slice(0, 24).forEach(function (h, i) {
+      var hour = local(h.time).hour;
+      if (hour === 0 && i > 0) svg += '<path d="M' + x(h.time) + ' ' + top + 'V' + bottom
+        + '" stroke="#000" stroke-width="1.5" stroke-dasharray="4 5"/>';
+      if (i % 3) return;
+      svg += '<text x="' + x(h.time) + '" y="' + (height - 8) + '" text-anchor="middle">'
+        + (hour < 10 ? '0' : '') + hour + '</text>'
+        + moved(x(h.time) - 17, 6, 1, icon(symbolOf(h), 34));
+    });
+    svg += '<polyline fill="none" stroke="#000" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" points="'
+      + points.map(function (h) { return x(h.time) + ',' + y(h.instant.air_temperature); }).join(' ') + '"/>';
+    box.innerHTML = '<svg width="' + width + '" height="' + height + '">' + svg + '</svg>';
+  }
+
+  var payload = JSON.parse(set.payload) || {};
+  var forecast = payload.IDX_0 || {};
+  var alertFeed = payload.IDX_1;
+  var sunFeed = (payload.IDX_2 || {}).properties || {};
+  var series = readSeries(forecast);
+
+  var head = el('wx-head', '', root);
+  el('wx-place', set.place, head);
+  el('', capital(format(now, { weekday: 'long', day: 'numeric', month: 'long' })), head);
+  var rise = Date.parse((sunFeed.sunrise || {}).time);
+  var fall = Date.parse((sunFeed.sunset || {}).time);
+  if (rise && fall) {
+    var sunTimes = el('wx-sun', '', head);
+    sunTimes.innerHTML = icon('clearsky_day', 26);
+    sunTimes.appendChild(document.createTextNode(clock(rise) + '–' + clock(fall)));
+  }
+
+  if (!series.length) {
+    el('wx-error', t('Could not load the forecast', 'Kunde inte hämta prognosen'), root).style.paddingTop = '16px';
+  }
+
+  var hours = hoursFrom(series, 25);
+  var outlook = outlookFrom(hours.slice(0, OUTLOOK_HOURS));
+  if (series.length) {
+    var current = currentFrom(series);
+    var here = current.instant;
+    var top = el('wx-now', '', root);
+    el('', '', top).innerHTML = icon(symbolOf(current), 136);
+    el('wx-temp', degrees(here.air_temperature), top);
+    var sky = el('wx-sky', condition(symbolOf(current)), top);
+    if (isNumber(here.apparent_air_temperature)) {
+      el('wx-feels', t('Feels like ', 'Känns som ') + degrees(here.apparent_air_temperature), sky);
+    }
+    var facts = el('wx-facts', '', top);
+    var fact = function (label, value) {
+      el('', label, facts);
+      return el('wx-value', value, facts);
+    };
+    var speed = function (value) { return isNumber(value) ? Math.round(value) + ' m/s' : '--'; };
+    var windValue = fact(t('Wind', 'Vind'), speed(here.wind_speed));
+    if (isNumber(here.wind_from_direction)) {
+      // MET gives where the wind comes from; the arrow points where it goes.
+      windValue.insertAdjacentHTML('afterbegin', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"'
+        + ' stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate('
+        + (here.wind_from_direction + 180) + ' 12 12)" d="M12 21V3M6 9l6-6 6 6"/></svg>');
+    }
+    fact(outlook.gust !== null ? t('Max gusts, 12 h', 'Max byvind, 12 h') : t('Max wind, 12 h', 'Max vind, 12 h'),
+      speed(outlook.gust !== null ? outlook.gust : outlook.wind));
+    fact(t('Humidity', 'Luftfuktighet'),
+      isNumber(here.relative_humidity) ? Math.round(here.relative_humidity) + '%' : '--');
+    fact(t('Total rain, 12 h', 'Nederbörd, 12 h'), outlook.rain !== null ? decimal(outlook.rain) + ' mm' : '--');
+  }
+
+  // SMHI's list arrives under `data`; an empty one arrives bare.
+  var warned = alertFeed && !alertFeed.error;
+  var alerts = (warned ? warningsFrom(Array.isArray(alertFeed.data) ? alertFeed.data : []) : [])
+    .concat(risksOf(outlook));
+  alerts.slice(0, MAX_ALERTS).forEach(function (alert) {
+    var node = el('wx-alert' + (alert.severe ? ' severe' : ''), '', root);
+    node.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+      + ' stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 21h20zM12 10v5M12 18v.1"/></svg>';
+    node.appendChild(document.createTextNode(alert.text));
+  });
+  if (!warned) el('wx-error', t('Could not load SMHI’s warnings', 'Kunde inte hämta SMHI:s varningar'), root);
+
+  var chart = null;
+  if (hours.length > 1) {
+    var title = el('wx-title', '', root);
+    title.innerHTML = '<b></b><span class="wx-line"></span><span></span><span class="wx-box"></span><span></span>';
+    title.children[0].textContent = t('Next 24 hours', 'Kommande 24 timmar');
+    title.children[2].textContent = t('Temperature', 'Temperatur');
+    title.children[4].textContent = hours.some(function (h) { return rainOf(h) > 0; })
+      ? t('Rain', 'Nederbörd') : t('No rain', 'Ingen nederbörd');
+  }
+  chart = el('wx-chart', '', root);
+
+  var row = el('wx-days', '', root);
+  daysFrom(series).forEach(function (day) {
+    var node = el('wx-day', '', row);
+    var name = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(day.day));
+    el('wx-name', capital(name), node);
+    el('', '', node).innerHTML = icon(day.symbol, 64);
+    var temps = el('wx-high', '', node);
+    temps.innerHTML = '<b>' + degrees(day.high) + '</b> / ' + degrees(day.low);
+    el('', day.rain === null ? '--' : decimal(day.rain) + ' mm', node);
+  });
+
+  var updated = Date.parse(((forecast.properties || {}).meta || {}).updated_at);
+  // CC BY 4.0 requires the credit.
+  el('wx-foot', (updated ? t('Forecast from ', 'Prognos från ') + stamp(updated) + ' · ' : '')
+    + t('MET Norway and SMHI, CC BY 4.0', 'MET Norway och SMHI, CC BY 4.0'), root);
+
+  // Last, once the rest has settled how much height is left.
+  document.fonts.ready.then(function () { drawChart(chart, hours); });
+})();
+</script>

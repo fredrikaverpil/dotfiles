@@ -1,0 +1,42 @@
+---
+name: Weather
+id: weather
+refresh_interval: 30
+strategy: polling
+polling_verb: get
+# MET's terms require a User-Agent with contact information.
+polling_headers: "User-Agent=trmnl-weather/1.0 github.com/fredrikaverpil/dotfiles"
+# Forecast, warnings, sunrise. MET wants few decimals; two is about 1 km.
+polling_url: |-
+  {% assign lat = latitude | replace: ",", "." | strip | round: 2 %}{% assign lon = longitude | replace: ",", "." | strip | round: 2 %}https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={{ lat }}&lon={{ lon }}
+  https://opendata-download-warnings.smhi.se/ibww/api/version/1/warning.json
+  https://api.met.no/weatherapi/sunrise/3.0/sun?lat={{ lat }}&lon={{ lon }}
+no_screen_padding: "yes"
+static_data: "{}"
+custom_fields:
+  - keyname: place
+    field_type: string
+    name: Place
+    description: The name shown on the screen.
+    default: Göteborg
+  - keyname: latitude
+    field_type: string
+    name: Latitude
+    description: Decimal degrees, such as 57.71.
+    default: "57.71"
+  - keyname: longitude
+    field_type: string
+    name: Longitude
+    description: Decimal degrees, such as 11.97.
+    default: "11.97"
+  - keyname: time_zone
+    field_type: time_zone
+    name: Time zone
+    default: Europe/Stockholm
+  - keyname: locale
+    field_type: select
+    name: Language
+    options:
+      - English: en-GB
+      - Svenska: sv
+    default: en-GB
