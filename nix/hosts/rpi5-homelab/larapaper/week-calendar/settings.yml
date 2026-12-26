@@ -1,0 +1,35 @@
+---
+name: Week calendar
+id: week-calendar
+refresh_interval: 15
+strategy: polling
+polling_verb: get
+# One line per calendar link; LaraPaper fetches each and parses its events.
+polling_url: |-
+  {% assign feeds = ics_urls | split: "," %}{% for feed in feeds %}{{ feed | strip | replace: "webcal://", "https://" }}
+  {% endfor %}
+no_screen_padding: "yes"
+static_data: "{}"
+custom_fields:
+  - keyname: ics_urls
+    field_type: multi_string
+    name: Calendar links
+    description: ICS links, one per calendar. Anyone with a link can read that calendar, so keep them out of git.
+    optional: true
+  - keyname: labels
+    field_type: multi_string
+    name: Calendar labels
+    description: A short name per calendar, in the same order as the links.
+    optional: true
+  - keyname: time_zone
+    field_type: time_zone
+    name: Time zone
+    default: Europe/Stockholm
+  - keyname: locale
+    field_type: select
+    name: Language
+    description: Language of the week, day and month names.
+    options:
+      - English: en-GB
+      - Svenska: sv
+    default: en-GB

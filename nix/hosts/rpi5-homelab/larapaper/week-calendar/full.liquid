@@ -1,0 +1,190 @@
+{% assign s = trmnl.plugin_settings.custom_fields_values %}
+<style>
+  .wk { width: 100%; height: 100%; box-sizing: border-box; padding: 14px 16px; display: flex; flex-direction: column; color: #000; line-height: 1.2; }
+  .wk * { box-sizing: border-box; }
+  .wk-head { display: flex; align-items: baseline; gap: 16px; padding-bottom: 10px; }
+  .wk-week { font-size: 34px; font-weight: 700; }
+  .wk-range { font-size: 22px; }
+  .wk-legend { margin-left: auto; display: flex; gap: 16px; font-size: 16px; }
+  .wk-legend span { padding-left: 7px; }
+  .wk-error { font-size: 16px; font-weight: 700; padding-bottom: 8px; }
+  .wk-days, .wk-allday, .wk-cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .wk-day { text-align: center; font-size: 18px; padding: 5px 0; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+  .wk-day b { font-size: 26px; margin-left: 5px; }
+  .wk-day.today { background: #000; color: #fff; }
+  .wk-allday { gap: 4px 0; padding: 5px 0; border-bottom: 1px solid #888; }
+  .wk-allday:empty { display: none; }
+  .wk-bar { margin: 0 3px; padding: 3px 6px; background: #ddd; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-cols { flex: 1; min-height: 0; }
+  .wk-col { min-height: 0; overflow: hidden; padding: 6px 4px 0; border-left: 1px solid #aaa; }
+  .wk-col:first-child { border-left: 0; }
+  .wk-ev { padding: 1px 0 1px 7px; margin-bottom: 9px; font-size: 16px; }
+  .wk-time { font-size: 14px; font-weight: 700; }
+  .wk-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  .wk-past { color: #777; }
+  .wk-more { font-size: 14px; font-weight: 700; padding-left: 12px; }
+  .wk-c0 { border-left: 5px solid #000; }
+  .wk-c1 { border-left: 5px solid #999; }
+  .wk-c2 { border-left: 5px double #000; }
+  .wk-c3 { border-left: 5px dotted #000; }
+  .wk-c4 { border-left: 5px dashed #666; }
+</style>
+<div class="wk" id="wk"
+  data-events="{{ data | json | escape }}"
+  data-labels="{{ s.labels | json | escape }}"
+  data-zone="{{ s.time_zone | default: trmnl.user.time_zone_iana | default: "UTC" | escape }}"
+  data-locale="{{ s.locale | default: "en-GB" | escape }}"
+  data-now="{{ trmnl.system.timestamp_utc }}"></div>
+<script>
+(function () {
+  var root = document.getElementById('wk');
+  var zone = root.dataset.zone;
+  var locale = root.dataset.locale;
+  var now = new Date(Number(root.dataset.now) * 1000);
+  var STYLES = 5;
+  var DAY = 86400000;
+
+  function el(cls, text, parent) {
+    var node = document.createElement('div');
+    node.className = cls;
+    if (text) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  // Days are UTC midnights, so arithmetic on them never meets a clock change.
+  var parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  function local(date) {
+    var p = {};
+    parts.formatToParts(date).forEach(function (x) { p[x.type] = x.value; });
+    return { day: Date.UTC(p.year, p.month - 1, p.day), time: p.hour + ':' + p.minute };
+  }
+  function dateOnly(text) { return Date.parse(text.slice(0, 10) + 'T00:00:00Z'); }
+  function format(day, options) {
+    options.timeZone = 'UTC';
+    return new Intl.DateTimeFormat(locale, options).format(new Date(day));
+  }
+
+  var today = local(now).day;
+  var monday = today - ((new Date(today).getUTCDay() + 6) % 7) * DAY;
+  var sunday = monday + 6 * DAY;
+
+  // ISO 8601: a week belongs to the year its Thursday is in.
+  function isoWeek(start) {
+    var thursday = start + 3 * DAY;
+    var jan1 = Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1);
+    return Math.floor((thursday - jan1) / DAY / 7) + 1;
+  }
+
+  // One link arrives as its own response, several as IDX_0, IDX_1, ...
+  var payload = JSON.parse(root.dataset.events) || {};
+  var feeds = Object.keys(payload)
+    .filter(function (k) { return /^IDX_\d+$/.test(k); })
+    .sort(function (a, b) { return a.slice(4) - b.slice(4); })
+    .map(function (k) { return payload[k]; });
+  if (!feeds.length && (payload.ical || payload.error)) feeds = [payload];
+
+  var labels = JSON.parse(root.dataset.labels) || [];
+  if (!Array.isArray(labels)) labels = String(labels).split(',');
+  function label(i) { return String(labels[i] || '').trim() || 'Calendar ' + (i + 1); }
+
+  var allDay = [];
+  var timed = [];
+  feeds.forEach(function (feed, calendar) {
+    (feed && feed.ical || []).forEach(function (ev) {
+      if (ev.STATUS === 'CANCELLED') return;
+      var title = String(ev.SUMMARY || '').trim() || 'Busy';
+      if (ev.all_day) {
+        var first = dateOnly(ev.DTSTART);
+        var last = Math.max(first, dateOnly(ev.DTEND) - DAY);
+        if (first <= sunday && last >= monday) {
+          allDay.push({ first: first, last: last, title: title, calendar: calendar });
+        }
+        return;
+      }
+      var start = new Date(ev.DTSTART);
+      var end = new Date(ev.DTEND);
+      var from = local(start);
+      var to = local(end);
+      // An event ending at midnight does not reach into the next day.
+      var lastDay = end > start ? local(new Date(end - 1)).day : from.day;
+      for (var day = Math.max(from.day, monday); day <= Math.min(lastDay, sunday); day += DAY) {
+        var starts = day === from.day;
+        var ends = day === lastDay;
+        timed.push({
+          day: day, title: title, calendar: calendar, past: end <= now,
+          sort: starts ? start.getTime() : 0,
+          time: starts && ends ? (end > start ? from.time + '–' + to.time : from.time)
+            : starts ? from.time + ' →' : ends ? '→ ' + to.time : '→'
+        });
+      }
+    });
+  });
+  allDay.sort(function (a, b) { return a.first - b.first || b.last - a.last || a.calendar - b.calendar; });
+  timed.sort(function (a, b) { return a.sort - b.sort || a.calendar - b.calendar; });
+
+  var head = el('wk-head', '', root);
+  el('wk-week', (locale.slice(0, 2) === 'sv' ? 'Vecka ' : 'Week ') + isoWeek(monday), head);
+  el('wk-range', format(monday, { day: 'numeric', month: 'long' }) + ' – '
+    + format(sunday, { day: 'numeric', month: 'long', year: 'numeric' }), head);
+  var legend = el('wk-legend', '', head);
+  feeds.forEach(function (_, i) {
+    var item = document.createElement('span');
+    item.className = 'wk-c' + (i % STYLES);
+    item.textContent = label(i);
+    legend.appendChild(item);
+  });
+
+  var failed = feeds.map(function (feed, i) { return feed && feed.ical ? '' : label(i); }).filter(Boolean);
+  if (failed.length) el('wk-error', 'Could not load: ' + failed.join(', '), root);
+  if (!feeds.length) el('wk-error', 'No calendar links added yet', root);
+
+  var days = el('wk-days', '', root);
+  var bars = el('wk-allday', '', root);
+  var cols = el('wk-cols', '', root);
+
+  var lanes = [];
+  allDay.forEach(function (ev) {
+    var from = Math.max(ev.first, monday);
+    var to = Math.min(ev.last, sunday);
+    var lane = 0;
+    while (lanes[lane] >= from) lane++;
+    lanes[lane] = to;
+    var bar = el('wk-bar wk-c' + (ev.calendar % STYLES) + (ev.last < today ? ' wk-past' : ''), ev.title, bars);
+    bar.style.gridRow = lane + 1;
+    bar.style.gridColumn = ((from - monday) / DAY + 1) + ' / ' + ((to - monday) / DAY + 2);
+  });
+
+  var columns = [];
+  for (var day = monday; day <= sunday; day += DAY) {
+    var name = el('wk-day' + (day === today ? ' today' : ''), format(day, { weekday: 'short' }), days);
+    var number = document.createElement('b');
+    number.textContent = new Date(day).getUTCDate();
+    name.appendChild(number);
+    var col = el('wk-col', '', cols);
+    columns.push(col);
+    timed.filter(function (ev) { return ev.day === day; }).forEach(function (ev) {
+      var node = el('wk-ev wk-c' + (ev.calendar % STYLES) + (ev.past ? ' wk-past' : ''), '', col);
+      el('wk-time', ev.time, node);
+      el('wk-title', ev.title, node);
+    });
+  }
+
+  // Full columns drop events that are over first, then the latest ones.
+  document.fonts.ready.then(function () {
+    columns.forEach(function (col) {
+      var hidden = 0;
+      var more = null;
+      while (col.scrollHeight > col.clientHeight && col.querySelector('.wk-ev')) {
+        var shown = col.querySelectorAll('.wk-ev');
+        (col.querySelector('.wk-ev.wk-past') || shown[shown.length - 1]).remove();
+        more = more || el('wk-more', '', col);
+        more.textContent = '+' + (++hidden) + ' more';
+      }
+    });
+  });
+})();
+</script>
