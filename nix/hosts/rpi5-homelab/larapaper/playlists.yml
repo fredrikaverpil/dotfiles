@@ -1,0 +1,27 @@
+---
+# Backup of LaraPaper's playlists; nothing reads it. Restore through MCP.
+# A playlist with a time window wins over one without. Times are in the time
+# zone of the LaraPaper user. Without `refresh_time` (seconds between screens),
+# the device's default applies.
+default_refresh_interval: 900
+playlists:
+  - name: Default
+    items:
+      - Week calendar
+      - Weather
+      - Ghibli Backgrounds
+  - name: Morning
+    active_from: "06:00"
+    active_until: "08:30"
+    items:
+      - Week calendar
+      - Weather
+  - name: Dinner
+    active_from: "17:00"
+    active_until: "19:00"
+    items:
+      - Ghibli Backgrounds
+# Plugins above whose source is not in this folder.
+catalog:
+  - name: Ghibli Backgrounds
+    url: https://trmnl.com/recipes/210390
