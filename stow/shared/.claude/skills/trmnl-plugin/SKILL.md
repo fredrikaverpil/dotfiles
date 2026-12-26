@@ -37,6 +37,10 @@ MCP masks, and Fredrik fills them in through the web UI.
 
 - Screen: 1872×1404, 16 greys. TRMNL's framework scales by 1.8 itself, so CSS
   sizes are for about 1040×780.
+- Font: Inter, set as `'Inter Variable', 'Noto Sans', sans-serif` (plain `Inter`
+  does not resolve). It loads from trmnl.com; Noto Sans is installed, as are
+  Noto Serif, Noto Sans Mono and Open Sans (also Condensed). Google Fonts load
+  through a `<link>`.
 - `refresh_interval` is in minutes. The image is redrawn when it is up, even if
   the data did not change.
 - Liquid's `date` prints UTC. Convert times to the user's zone explicitly.
