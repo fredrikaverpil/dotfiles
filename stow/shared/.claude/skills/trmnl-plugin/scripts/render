@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+# Import a plugin into LaraPaper on rpi5-homelab and screenshot it.
+# Usage: render <plugin-dir> <out.png>
+set -euo pipefail
+
+plugin=${1:?usage: render <plugin-dir> <out.png>}
+out=${2:?usage: render <plugin-dir> <out.png>}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/plugin"
+cp -r "$plugin/." "$tmp/plugin/"
+
+cat >"$tmp/import.php" <<'PHP'
+<?php
+$dir = $argv[1];
+require '/var/www/html/vendor/autoload.php';
+$app = require '/var/www/html/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+$id = Symfony\Component\Yaml\Yaml::parseFile("$dir/plugin/settings.yml")['id'] ?? null;
+if (! $id) {
+    fwrite(STDERR, "settings.yml needs an id, or every import adds a new recipe\n");
+    exit(1);
+}
+if ($id === 'week-calendar') {
+    fwrite(STDERR, "week-calendar holds secret links: import it in the web UI\n");
+    exit(1);
+}
+
+$zip = new Illuminate\Http\UploadedFile("$dir/plugin.zip", 'plugin.zip', 'application/zip', null, true);
+$plugin = app(App\Services\PluginImportService::class)
+    ->importFromZip($zip, App\Models\User::findOrFail(1));
+$plugin = App\Models\Plugin::findOrFail($plugin->id);
+if ($plugin->data_strategy === 'polling') {
+    $plugin->updateDataPayload();
+    $plugin->refresh();
+}
+$device = App\Models\Device::with('deviceModel')->findOrFail(1);
+file_put_contents("$dir/page.html", $plugin->render('full', true, $device));
+fwrite(STDERR, "recipe {$plugin->id}: {$plugin->name}\n");
+PHP
+
+cat >"$tmp/run.sh" <<'SH'
+set -e
+cd "$1/plugin"
+zip -qr ../plugin.zip .
+php "$1/import.php" "$1" >&2
+chromium --headless --no-sandbox --disable-gpu --hide-scrollbars \
+  --window-size=1872,1404 --virtual-time-budget=8000 \
+  --screenshot="$1/shot.png" "file://$1/page.html" >/dev/null 2>&1
+cat "$1/shot.png"
+SH
+
+tar cf - -C "$tmp" . | ssh -o BatchMode=yes rpi5-homelab \
+  'docker exec -i larapaper sh -c "d=\$(mktemp -d) && trap \"rm -rf \$d\" EXIT && tar xf - -C \$d && sh \$d/run.sh \$d"' \
+  >"$tmp/shot.png"
+mv "$tmp/shot.png" "$out"
