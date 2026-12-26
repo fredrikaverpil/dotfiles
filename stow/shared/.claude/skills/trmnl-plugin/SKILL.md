@@ -8,11 +8,27 @@ description: Build or change plugins (recipes) for the TRMNL X e-ink display, se
 LaraPaper (`http://rpi5-homelab:4567`) renders plugins, which it calls recipes,
 for a TRMNL X. Add what you learn here, tersely.
 
+## Git and LaraPaper
+
+LaraPaper runs its own copies, in its database; nothing syncs them. Git holds
+the backup, in `~/.dotfiles/nix/hosts/rpi5-homelab/larapaper/`:
+
+- `<name>/`: the source of each plugin of our own. Change it here first, then
+  put it into LaraPaper: `scripts/render` for a whole plugin, MCP
+  `patch-recipe-markup` for a small edit.
+- `playlists.yml`: the playlists. Change them through MCP, then update the file
+  from `list-playlists`. Fredrik also edits them in the web UI, so compare
+  first, and keep what is newer there.
+
+Commit after every change. Never commit secrets or the values Fredrik fills in.
+
 ## Off limits
 
-The "Week calendar" recipe (id 2) holds secret links. Never read, render or
-update it through MCP, and never read LaraPaper's database or logs. Change its
-source only; Fredrik imports the ZIP in the web UI.
+The "Week calendar" recipe (id 2) holds secret links. `patch-recipe-markup` is
+the only recipe tool allowed on it: its reply holds no links. Every other one
+can return them, so never read or render it, and never read LaraPaper's database
+or logs. For more than a patch, Fredrik imports a ZIP of the source in the web
+UI. Its playlist items are fine to change.
 
 ## Workflow
 
@@ -24,9 +40,9 @@ source only; Fredrik imports the ZIP in the web UI.
 3. Run `~/.claude/skills/trmnl-plugin/scripts/render <plugin-dir> <out.png>`. It
    imports the plugin into LaraPaper and takes a full-size screenshot. Look at
    it, also with missing data, long text and failed fetches.
-4. Add it to the playlist (MCP `list-playlists`, `add-playlist-item`). Fredrik
-   judges it on the device.
-5. Commit the source.
+4. Add it to a playlist (MCP `list-playlists`, `add-playlist-item`) and update
+   `playlists.yml`. Fredrik judges it on the device.
+5. Commit the source and `playlists.yml`.
 
 ## Secrets
 
@@ -51,6 +67,8 @@ MCP masks, and Fredrik fills them in through the web UI.
 - `polling_headers` in `settings.yml` is `Name=value`, joined by `&`.
 - An uncaught script error leaves the screen blank. Use a `select` field where a
   typo would cause one.
+- A playlist with a time window wins over one without; an empty one is skipped.
+  The windows follow the time zone in the LaraPaper user's settings, else UTC.
 - To show the next screen at once: touch bar > Next Screen. Holding both ends of
   the bar opens the Wi-Fi setup instead.
 - Docs: [LaraPaper](https://usetrmnl.github.io/larapaper/),
