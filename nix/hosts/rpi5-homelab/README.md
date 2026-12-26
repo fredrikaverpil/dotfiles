@@ -244,6 +244,7 @@ tailscale status
   ssh -L 2283:localhost:2283 fredrik@rpi5-homelab  # Immich
   ssh -L 3001:localhost:3001 fredrik@rpi5-homelab  # Gatus
   ssh -L 9090:localhost:9090 fredrik@rpi5-homelab  # Cockpit
+  ssh -L 4567:localhost:4567 fredrik@rpi5-homelab  # LaraPaper
   ```
 
 - Then access via: http://localhost:9000, http://localhost:8096, etc.
@@ -268,6 +269,24 @@ docker start immich_redis immich_postgres immich_machine_learning immich_server
 ```
 
 They stay stopped after a reboot, or a rebuild that changes their service.
+
+### Set up LaraPaper (TRMNL server)
+
+[LaraPaper](https://github.com/usetrmnl/larapaper) serves screens to the TRMNL
+e-ink display, on <http://rpi5-homelab.local:4567>.
+
+1. Register the first account right away: whoever gets there first owns the
+   server. Signup closes after that.
+2. Enable **Permit Auto-Join** in the header.
+3. Hold the TRMNL's button for 5 seconds to reopen its Wi-Fi portal, choose
+   **Custom Server** and enter `http://<ip-to-rpi5-homelab>:4567`. Give the Pi a
+   DHCP reservation, so the address stays the same.
+
+Proton calendar share links contain the decryption key: enter them in the web
+UI only, never in this public repo.
+
+`/var/lib/larapaper/app.env` holds the generated `APP_KEY`. The database and
+images live in the Docker volumes `larapaper_database` and `larapaper_storage`.
 
 ### Configure Cloudflare Tunnel
 

@@ -115,6 +115,7 @@ in
       3001 # Gatus - Service monitoring dashboard
       2283 # Immich - Photo management web interface
       8096 # Jellyfin - Media server web interface
+      4567 # LaraPaper - TRMNL server, polled by the device over the LAN
       22000 # Syncthing - wily on the LAN; renoir and plumbus come over Tailscale
     ];
 
@@ -236,6 +237,7 @@ in
     "homelab/immich/.env".source = ./docker-compose/immich.env;
     "homelab/jellyfin/docker-compose.yml".source = ./docker-compose/jellyfin.yml;
     "homelab/jellyfin/.env".source = ./docker-compose/jellyfin.env;
+    "homelab/larapaper/docker-compose.yml".source = ./docker-compose/larapaper.yml;
   };
 
   # Systemd services for docker-compose stacks
@@ -340,6 +342,33 @@ in
         ExecStop = "${pkgs.docker-compose}/bin/docker-compose down";
         ExecReload = "${pkgs.docker-compose}/bin/docker-compose up -d --force-recreate";
         TimeoutStartSec = "300";
+      };
+      wantedBy = [ "multi-user.target" ];
+    };
+
+    homelab-larapaper = {
+      description = "Homelab LaraPaper TRMNL Server Stack";
+      after = [ "docker.service" ];
+      requires = [ "docker.service" ];
+      restartTriggers = [ ./docker-compose/larapaper.yml ];
+      # The image falls back to a publicly known APP_KEY, so generate one
+      preStart = ''
+        if [ ! -s /var/lib/larapaper/app.env ]; then
+          key=$(${pkgs.openssl}/bin/openssl rand -base64 32)
+          echo "APP_KEY=base64:$key" > /var/lib/larapaper/app.env
+        fi
+      '';
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        WorkingDirectory = "/etc/homelab/larapaper";
+        StateDirectory = "larapaper";
+        StateDirectoryMode = "0700";
+        UMask = "0077";
+        ExecStart = "${pkgs.docker-compose}/bin/docker-compose up -d";
+        ExecStop = "${pkgs.docker-compose}/bin/docker-compose down";
+        ExecReload = "${pkgs.docker-compose}/bin/docker-compose up -d --force-recreate";
+        TimeoutStartSec = "600"; # The image bundles Chromium
       };
       wantedBy = [ "multi-user.target" ];
     };
