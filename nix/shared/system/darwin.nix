@@ -16,7 +16,7 @@ let
 
   homebrewTaps = lib.unique (
     [
-      "1password/tap"
+      # "1password/tap"
     ]
     ++ config.host.extraTaps
   );
@@ -85,8 +85,6 @@ in
       ++ config.host.extraBrews;
 
       casks = [
-        "1password"
-        "1password-cli"
         "appcleaner"
         "brainfm"
         "exifrenamer"
@@ -118,7 +116,7 @@ in
       // config.host.extraMasApps;
     };
 
-    system.activationScripts.homebrew.text = lib.mkIf config.homebrew.enable (
+    system.activationScripts.homebrew.text = lib.mkIf (config.homebrew.enable && homebrewTaps != [ ]) (
       lib.mkBefore ''
         # Trust configured Homebrew taps before `brew bundle` loads formulae from them.
         if [ -f "${config.homebrew.prefix}/bin/brew" ]; then
