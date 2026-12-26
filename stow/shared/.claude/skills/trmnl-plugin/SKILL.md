@@ -42,6 +42,9 @@ MCP masks, and Fredrik fills them in through the web UI.
 - Liquid's `date` prints UTC. Convert times to the user's zone explicitly.
 - One polled URL arrives as `data` itself, several as `data.IDX_0`,
   `data.IDX_1`, ...
+- Among several URLs, a JSON list arrives as `data.IDX_n.data`, an empty one as
+  `data.IDX_n`; a failed fetch as `data.IDX_n.error`.
+- `polling_headers` in `settings.yml` is `Name=value`, joined by `&`.
 - An uncaught script error leaves the screen blank. Use a `select` field where a
   typo would cause one.
 - To show the next screen at once: touch bar > Next Screen. Holding both ends of
