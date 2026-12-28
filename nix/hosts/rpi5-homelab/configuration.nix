@@ -242,6 +242,14 @@ in
 
   # Systemd services for docker-compose stacks
   systemd.services = {
+    # Containers copy the host's nameservers when they start, so wait for one:
+    # network-online.target can be reached before Wi-Fi connects.
+    docker.preStart = ''
+      until ${pkgs.gnugrep}/bin/grep -q '^nameserver' /etc/resolv.conf; do
+        ${pkgs.coreutils}/bin/sleep 2
+      done
+    '';
+
     homelab-portainer = {
       description = "Homelab Portainer Container Management Stack";
       after = [ "docker.service" ];
