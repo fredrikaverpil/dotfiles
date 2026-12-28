@@ -17,6 +17,8 @@ services:
     volumes:
       - database:/var/www/html/database/storage
       - storage:/var/www/html/storage/app/public/images/generated
+    # The image's SIGQUIT does not stop s6, so Docker kills it after 10 seconds
+    stop_signal: SIGTERM
     restart: unless-stopped
 
 volumes:
