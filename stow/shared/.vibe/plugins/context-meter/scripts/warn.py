@@ -32,7 +32,7 @@ def warning(payload: dict, data_dir: Path) -> str | None:
 def main() -> None:
     try:
         payload = json.load(sys.stdin)
-        note = warning(payload, Path(os.environ["PLUGIN_DATA"]) / "context-meter")
+        note = warning(payload, Path(os.environ["PLUGIN_DATA"]))
     except Exception:  # noqa: BLE001
         note = None  # fail silent
     if note:

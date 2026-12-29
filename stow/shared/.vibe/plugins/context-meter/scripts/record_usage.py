@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def state_dir() -> Path:
-    return Path(os.environ["PLUGIN_DATA"]) / "context-meter"
+    return Path(os.environ["PLUGIN_DATA"])
 
 
 def record(payload: dict, data_dir: Path) -> None:
