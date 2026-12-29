@@ -45,6 +45,10 @@ it via `-m MODEL` and `-e EFFORT` (`ask` translates these to each CLI's flags:
 | `agy`    | `gemini-4-neon-high`       | `gemini-4-neon-xhigh`, `gemini-4-carbon-high`, `gemini-helium-high`, etc. | `agy -r <id>`        |
 | `vibe`   | Vibe default (`mistral-5-0-flash`) | `mistral-large-4-0`, `mistral-5-0-flash`, `mistral-5-0-nano`, etc. | `vibe --resume <id>` |
 
+- The `vibe` default is not pinned in `ask` (unlike `claude` and `agy`): new
+  sessions follow `active_model` in `~/.vibe/config.toml`, or Vibe's own
+  default when unset. Read that file to name the model when offering
+  defaults.
 - To check exact model IDs if unsure: run `agy models` for `agy`; for `vibe`
   or `agy`, an unknown model name also prints the list of available models.
 - Omitting `-e` uses each harness's default/configured effort (for `claude`,
