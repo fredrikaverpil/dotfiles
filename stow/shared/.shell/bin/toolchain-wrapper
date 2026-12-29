@@ -32,8 +32,21 @@ name="${0##*/}"
 if [ "$name" = toolchain-wrapper ]; then
   exec "${@:-${SHELL:-bash}}"
 fi
-if [ "$name" = agy ]; then
-  agy_settings="$HOME/.gemini/antigravity-cli/settings.shared.json"
+
+# Tracked settings go in via --settings; the CLI keeps host-local state, such as
+# the model, in its own untracked settings.json
+shared_settings=""
+case "$name" in
+agy) shared_settings="$HOME/.gemini/antigravity-cli/settings.shared.json" ;;
+claude)
+  case "$1" in
+  # Only recognized as the first argument
+  attach | daemon | kill | logs | rc | remote-control | respawn | rm | stop) ;;
+  *) shared_settings="$HOME/.claude/settings.shared.json" ;;
+  esac
+  ;;
+esac
+if [ -f "$shared_settings" ]; then
   has_settings=0
   for arg in "$@"; do
     case "$arg" in
@@ -41,8 +54,8 @@ if [ "$name" = agy ]; then
     --settings | --settings=*) has_settings=1 ;;
     esac
   done
-  if [ "$has_settings" -eq 0 ] && [ -f "$agy_settings" ]; then
-    set -- --settings "$agy_settings" "$@"
+  if [ "$has_settings" -eq 0 ]; then
+    set -- --settings "$shared_settings" "$@"
   fi
 fi
 exec "$HOME/.nix-profile/bin/$name" "$@"

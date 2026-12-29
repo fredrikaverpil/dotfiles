@@ -39,7 +39,6 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus",
   "hooks": {
     "Notification": [
       {
@@ -102,37 +101,10 @@
     }
   },
   "outputStyle": "Terse",
-  "effortLevel": "low",
-  "modelSettings": {
-    "claude-opus-5": {
-      "effortLevel": "xhigh"
-    },
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    },
-    "claude-sonnet-5-5": {
-      "effortLevel": "medium",
-      "autoCompactWindow": "auto"
-    },
-    "claude-fable-5-2": {
-      "autoCompactWindow": 1000000
-    },
-    "claude-sonnet-5": {
-      "autoCompactWindow": 1000000
-    },
-    "claude-opus-5-6": {
-      "effortLevel": "medium"
-    }
-  },
   "showClearContextOnPlanAccept": true,
   "tui": "fullscreen",
-  "voice": {
-    "enabled": true,
-    "mode": "hold"
-  },
   "showThinkingSummaries": true,
   "skipDangerousModePermissionPrompt": true,
-  "theme": "auto",
   "idleCompaction": false,
   "agentPushNotifEnabled": true,
   "useAutoModeDuringPlan": true,
@@ -162,6 +134,5 @@
       "**Trusted repos**: ~/code/public/github.com/fredrikaverpil/* (remotes github.com/fredrikaverpil/*, PUBLIC) — the user's own projects; committing and `git push --force-with-lease` to non-default PR branches is expected work. Never force-push `main`.",
       "**Org-specific CLIs**: None configured — repo-specific tooling observed: nix, deno, gcloud, brew, pass-cli (personal dotfiles CLIs, not org-specific)"
     ]
-  },
-  "voiceEnabled": true
+  }
 }
