@@ -1,11 +1,12 @@
-# Claude instructions
+# Agent instructions
 
 ## Workflow
 
 ### Planning the work
 
 Use the `plan-loop` skill before writing a plan, when I mention a
-`PLAN.md`, or when resuming after `/clear`.
+`PLAN.md`, or when resuming in a fresh session (e.g. after `/clear` in
+Claude Code).
 
 The details of a plan live in an Obsidian vault, `personal` or `work`: under
 `~/Documents/Obsidian/<vault>/` on Linux,
@@ -91,18 +92,20 @@ the related details.
 ## GitHub
 
 When I provide github.com links (PRs, issues, comments, actions, etc.), use the
-`gh` CLI to fetch the content instead of WebFetch. WebFetch often fails on
-GitHub pages.
+`gh` CLI to fetch the content instead of web-fetch tools (such as Claude Code's
+`WebFetch`), which often fail on GitHub pages.
 
 Clone down all public repos into `~/code/public/github.com/<user|org>/<repo>`
 and all private repos into `~/code/private/github.com/<user|org>/<repo>`.
 
 ## Linear
 
-If you come by a Linear issue, use the Linear MCP to acquire more details for
-increased understanding of the problem at hand.
+If you come by a Linear issue and the Linear MCP is available, use it to acquire
+more details for increased understanding of the problem at hand.
 
-## LSP
+## LSP (Claude Code)
+
+Applies when an `LSP` tool is available (currently Claude Code).
 
 When tracing where a symbol is defined or finding all references to it, use LSP
 (goToDefinition, findReferences, hover) instead of Grep. LSP gives exact
@@ -116,7 +119,8 @@ reading the whole file.
 
 ## Go
 
-- Use `gopls` at all times, via two plugins:
+- When the `LSP` tool and `gopls` MCP plugins are available (Claude Code), use
+  `gopls` at all times:
   - `LSP` tool: definition, hover, implementations, call hierarchy.
   - `gopls` MCP (`go_*` tools): `go_diagnostics` after edits, `go_vulncheck`,
     `go_rename_symbol` for renames (returns edits only; apply them, then
