@@ -1,0 +1,14 @@
+[[hooks]]
+name = "record-usage"
+type = "post_llm"
+match = "main"
+command = 'exec python3 -I -S "$PLUGIN_ROOT/scripts/record_usage.py"'
+timeout = 5.0
+description = "Record the model call's token usage for the context meter"
+
+[[hooks]]
+name = "warn"
+type = "post_tool"
+command = 'exec python3 -I -S "$PLUGIN_ROOT/scripts/warn.py"'
+timeout = 5.0
+description = "Append a Context window warning to the tool result past 200k tokens"

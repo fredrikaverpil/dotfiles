@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "context-meter",
+  "version": "1.0.0",
+  "description": "Warns the model, and the user with a notice, once the context passes 200k tokens",
+  "author": {
+    "name": "Fredrik Averpil"
+  },
+  "extensions": {
+    "ai.mistral.vibe": {
+      "schemaVersion": 1,
+      "displayName": "Context meter"
+    }
+  }
+}
