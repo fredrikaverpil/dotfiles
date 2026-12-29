@@ -1,0 +1,11 @@
+{
+  "context-meter": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./context-meter.sh --hook",
+        "timeout": 5
+      }
+    ]
+  }
+}
