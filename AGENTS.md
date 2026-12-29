@@ -24,9 +24,9 @@ repository. The README covers the layers, rebuild, update and Stow commands:
 - **CI testing**: Follow `.github/workflows/test.yml` workflow
 - **Toolchain**: language toolchains and LSPs, formatters and linters come
   from `nix/shared/toolchain.nix`, which is NOT on the shell PATH: the `nvim`,
-  `claude` and `agy` wrappers (`stow/shared/.shell/bin/`) inject it, as does the
-  devshell: `nix develop ~/.dotfiles#dev -c <cmd>` (or enter with
-  `nix develop ~/.dotfiles#dev`). A project overrides a tool in its own
+  `claude`, `agy`, `pi` and `vibe` wrappers (`stow/shared/.shell/bin/`) inject
+  it, as does the devshell: `nix develop ~/.dotfiles#dev -c <cmd>` (or enter
+  with `nix develop ~/.dotfiles#dev`). A project overrides a tool in its own
   `mise.toml`, whose shims come ahead of the toolchain (and which
   `mise activate` puts on the shell PATH); the global mise config
   (`stow/shared/.config/mise/config.toml`) holds settings only. A tool broken

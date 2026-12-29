@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -e
+
+# Puts the toolchain on PATH, then runs:
+#   <symlink> [args]             the Nix profile's binary of the symlink's name
+#   toolchain-wrapper <cmd>...   the given command
+#   toolchain-wrapper            a new shell
+
+# Appends each entry of a colon-separated list to PATH, skipping entries already
+# on it (e.g. nvim launching claude, both wrappers)
+path_append() {
+  local IFS=: dir
+  for dir in $1; do
+    case ":$PATH:" in
+    *":$dir:"*) ;;
+    *) PATH="$PATH:$dir" ;;
+    esac
+  done
+  export PATH
+}
+
+# A project's mise.toml overrides come ahead of the toolchain, as in the nvim
+# wrapper
+path_append "$HOME/.local/share/mise/shims"
+
+DEPS_PATH_FILE="$HOME/.config/nvim-deps-path"
+if [ -f "$DEPS_PATH_FILE" ]; then
+  path_append "$(cat "$DEPS_PATH_FILE")"
+fi
+
+name="${0##*/}"
+if [ "$name" = toolchain-wrapper ]; then
+  exec "${@:-${SHELL:-bash}}"
+fi
+exec "$HOME/.nix-profile/bin/$name" "$@"
