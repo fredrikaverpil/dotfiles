@@ -69,9 +69,10 @@ agy)
     "$HOME/.gemini/antigravity-cli/settings.json"
   ;;
 claude)
+  config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   merge_settings \
-    "$HOME/.claude/settings.shared.json" \
-    "$HOME/.claude/settings.json"
+    "$config_dir/settings.shared.json" \
+    "$config_dir/settings.json"
   ;;
 esac
 exec "$HOME/.nix-profile/bin/$name" "$@"
