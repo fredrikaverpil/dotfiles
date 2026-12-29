@@ -18,6 +18,7 @@ in
   llmAgents = [
     "antigravity-cli"
     "antigravity-hub"
+    "mistral-vibe"
   ];
 
   home.file = { };
