@@ -142,18 +142,21 @@ worktree. First check its branch is in the main branch
   jq -r .config.active_model ~/.vibe/logs/session/unified/$sid/meta.json
   ```
 
-- **Context usage:** no plugin needed; usage is written to disk per session.
-  Check it on demand (same `$sid` as above):
+- **Context usage:** the context-meter plugin
+  (`~/.vibe/plugins/context-meter`) pushes a `Context window: ...` warning
+  into a tool result once usage passes 200k tokens, once per session; when it
+  arrives, follow the warning instructions above. On-demand fallback (same
+  `$sid` as above) — the plugin's state file holds the real token counts:
 
   ```bash
-  jq '[.[]] | add' ~/.vibe/logs/session/unified/$sid/context-breakdown.json
+  find ~/.vibe/plugin-data -path "*context-meter/$sid.json" -exec cat {} +
   ```
 
-  The file splits tokens into `system`, `tools`, `skills` and `conversation`;
-  the command sums them into one total. No `Context window: ...` warning
-  exists, so rely on these on-demand checks. Vibe also auto-compacts at 400k
-  tokens (`auto_compact_threshold`), independently of this skill's lower
-  limit.
+  `input_tokens` + `output_tokens` is the usage, `warned` whether the warning
+  already fired. (`context-breakdown.json` next to `meta.json` holds
+  character counts, not tokens; do not sum it as tokens.) Vibe also
+  auto-compacts at 400k tokens (`auto_compact_threshold`), independently of
+  this skill's lower limit.
 
 - **Worktrees:** use standard `git worktree add`, `git worktree list` (to find
   an active worktree's `PLAN.md`), and `git worktree remove <path>` followed by
