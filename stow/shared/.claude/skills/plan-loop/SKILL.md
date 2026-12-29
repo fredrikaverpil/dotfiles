@@ -14,9 +14,8 @@ We discuss the work, write it down in a plan note, then implement it step by
 step, with `/clear` once the context fills up. This keeps the context small:
 cheaper, and you stay sharper.
 
-Recommended: Opus at high effort. If you are not running on Opus, say so and ask
-whether to proceed anyway. You cannot see the effort level (no need to remind me
-about it).
+Check your section under [Agents](#agents) for the recommended model, context
+metering, and worktree specifics.
 
 ## Gather information
 
@@ -37,28 +36,24 @@ survives `/clear`:
 
 Update it as soon as a decision is made, not only after a step.
 
-`PLAN.md` at the root of the worktree
-(`./.claude/worktrees/<tree-name>/PLAN.md`), or at the repo root when working
+`PLAN.md` at the root of the worktree, or at the repo root when working
 directly, only indexes the active plans: a heading per plan, then
 `See @/absolute/path/to/note.md`.
 
 ## Step loop
 
 Keep the context under the limit: 200k tokens or 20% of the window, whichever
-comes first, and never past 25%. The context-meter plugin
-(`~/.claude/local-plugins/context-meter`) reports usage on demand through
-`mcp__context-meter__usage` (load it with ToolSearch), and adds a
-`Context window: ...` warning to a tool result once the context passes the
-limit.
+comes first, and never past 25% (250k tokens when the window size is not
+reported).
 
 1. After `/clear`, read `PLAN.md` before doing anything else, and ask which
    plan if it lists several. Then read that plan note and the notes and files
-   it links or lists. If no `PLAN.md` is at the root of the current
-   checkout, list `.claude/worktrees/*/PLAN.md` and ask which one.
-2. Call `mcp__context-meter__usage` and estimate what the first unticked step
-   will add. If that would take the context well past the limit, stop and ask
-   me to run `/clear`, then `/plan-loop`; if the step alone would, propose
-   splitting it. Otherwise implement the step.
+   it links or lists. If no `PLAN.md` is at the root of the current checkout,
+   check active worktrees and ask which one.
+2. Check context usage (see [Agents](#agents)) and estimate what the first
+   unticked step will add. If that would take the context well past the limit,
+   stop and ask me to run `/clear`, then `/plan-loop`; if the step alone would,
+   propose splitting it. Otherwise implement the step.
 3. Update the plan note: tick the step once its commits land, record decisions
    and findings, name the next step.
 4. Re-read all of the plan note for contradictory or outdated passages and fix
@@ -67,7 +62,7 @@ limit.
    course, discuss it with me. Otherwise continue with the next step (back to
    2).
 
-When the warning arrives:
+When a `Context window: ...` warning arrives:
 
 - If the rest of the step and steps 3–4 fit under 25%, finish them, and add an
   unticked item to the plan note ahead of the next step: `/self-review` the
@@ -78,18 +73,59 @@ When the warning arrives:
 Then stop and ask me to run `/clear`, then `/plan-loop`.
 
 Only the frontmatter's `status` says whether a plan is finished: `active` while
-it is worked on, `done` once finished, `canceled` when abandoned. Unticked steps
-do not keep a plan active.
+it is worked on, `done` once finished, `canceled` when abandoned. Unticked
+steps do not keep a plan active.
 
 When every step is ticked, set `status: done`. I may also finish a plan with
 steps left: they stay unticked, and it is `done` all the same. When I abandon
 it, set `status: canceled`. Either way, drop its entry from `PLAN.md`. Ask
 whether to delete `PLAN.md` if it lists no other plan and, if used, the
 worktree. First check its branch is in the main branch
-(`git merge-base --is-ancestor HEAD main`). Then:
+(`git merge-base --is-ancestor HEAD main`), then remove the worktree and branch
+(see [Agents](#agents)).
 
-- From a session inside the worktree: `ExitWorktree` with `remove`. It
-  counts commits against the session's starting point, not the main branch,
-  so once the branch is merged and I agreed, pass `discard_changes: true`.
-- Otherwise, from the main checkout: `git worktree remove <path>`, then
+## Agents
+
+### Claude
+
+- **Model:** Opus at high effort. If you are not running on Opus, say so and
+  ask whether to proceed anyway. You cannot see the effort level (no need to
+  remind me about it).
+- **Context usage:** the `context-meter` plugin
+  (`~/.claude/local-plugins/context-meter`) reports usage on demand through
+  `mcp__context-meter__usage` (load it with ToolSearch), and adds a
+  `Context window: ...` warning to a tool result once the context passes the
+  limit.
+- **Worktrees:** live under `.claude/worktrees/<tree-name>/` (check
+  `.claude/worktrees/*/PLAN.md` when resuming from the main checkout). To clean
+  up from a session inside the worktree, call `ExitWorktree` with `remove` — it
+  counts commits against the session's starting point, not the main branch, so
+  once the branch is merged and I agreed, pass `discard_changes: true`. From
+  the main checkout, run `git worktree remove <path>`, then
   `git branch -d <branch>` (the worktree removal keeps the branch).
+
+### Antigravity/Gemini
+
+- **Model:** Gemini Neon at high effort. If you are not running on Gemini Neon,
+  say so and ask whether to proceed anyway. You cannot see the effort level (no
+  need to remind me about it).
+
+- **Context usage:** the `context-meter` plugin
+  (`~/.gemini/config/plugins/context-meter`) injects a `Context window: ...`
+  system message once the context passes 200k tokens. Check usage on demand
+  from the session transcript (readable inside the sandbox):
+
+  ```bash
+  t="$ANTIGRAVITY_APP_DATA_DIR/brain/$ANTIGRAVITY_CONVERSATION_ID"
+  jq -rs '
+    [.[] | select(.type == "PLANNER_RESPONSE")] | last |
+    if . then
+      ((.input_tokens // 0) + (.cache_read_tokens // 0)) as $n |
+      "\(($n / 1000) | round)k tokens (\(.model // "unknown"))"
+    else "not measured yet" end
+  ' "$t/.system_generated/logs/transcript.jsonl"
+  ```
+
+- **Worktrees:** use standard `git worktree add`, `git worktree list` (to find
+  an active worktree's `PLAN.md`), and `git worktree remove <path>` followed by
+  `git branch -d <branch>`.
