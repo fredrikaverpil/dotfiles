@@ -40,7 +40,7 @@ Write commit messages following the Conventional Commits specification.
 
 1. Use imperative mood in description ("add feature" not "added feature")
 2. Do not end description with a period
-3. Keep the commit title under 72 characters.
+3. Keep the commit title and body lines to a maximum of 72 characters.
 4. Separate subject from body with a blank line
 5. Use the body to explain motivation, intent, nuances, gotchas, or background
    behind the change — not a paraphrase of the diff. Do not rely on that
