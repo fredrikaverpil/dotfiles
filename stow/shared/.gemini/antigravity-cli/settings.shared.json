@@ -1,0 +1,14 @@
+{
+  "allowNonWorkspaceAccess": true,
+  "permissions": {
+    "allow": [
+      "read_file(/nix/store)",
+      "read_file(/run/current-system)",
+      "command(mise)"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "~/code/public/github.com/fredrikaverpil/agyline/agyline -debug -title"
+  }
+}
