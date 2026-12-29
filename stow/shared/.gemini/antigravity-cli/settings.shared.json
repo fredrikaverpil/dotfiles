@@ -12,6 +12,5 @@
     "stack_with_default": false,
     "type": "command",
     "command": "~/code/public/github.com/fredrikaverpil/agyline/agyline -debug -effort -title"
-  },
-  "usageIndicators": ["context", "quota", "reset"]
+  }
 }
