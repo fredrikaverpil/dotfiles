@@ -129,3 +129,32 @@ worktree. First check its branch is in the main branch
 - **Worktrees:** use standard `git worktree add`, `git worktree list` (to find
   an active worktree's `PLAN.md`), and `git worktree remove <path>` followed by
   `git branch -d <branch>`.
+
+### Vibe
+
+- **Model:** Mistral 5 Flash at max effort. Check which model is active; if
+  it is not Mistral 5 Flash (`mistral-5-0-flash`), say so and ask whether to
+  proceed anyway. You cannot see the effort level (no need to remind me about
+  it):
+
+  ```bash
+  sid=$(jq -r .session_id ~/.vibe/logs/session/active/*.lock.json)
+  jq -r .config.active_model ~/.vibe/logs/session/unified/$sid/meta.json
+  ```
+
+- **Context usage:** no plugin needed; usage is written to disk per session.
+  Check it on demand (same `$sid` as above):
+
+  ```bash
+  jq '[.[]] | add' ~/.vibe/logs/session/unified/$sid/context-breakdown.json
+  ```
+
+  The file splits tokens into `system`, `tools`, `skills` and `conversation`;
+  the command sums them into one total. No `Context window: ...` warning
+  exists, so rely on these on-demand checks. Vibe also auto-compacts at 400k
+  tokens (`auto_compact_threshold`), independently of this skill's lower
+  limit.
+
+- **Worktrees:** use standard `git worktree add`, `git worktree list` (to find
+  an active worktree's `PLAN.md`), and `git worktree remove <path>` followed by
+  `git branch -d <branch>`.
