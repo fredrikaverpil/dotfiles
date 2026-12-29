@@ -1,0 +1,3 @@
+theme = "auto"
+skill_paths = ["~/.claude/skills"]
+include_commit_signature = false
