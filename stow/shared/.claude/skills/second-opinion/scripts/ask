@@ -1,0 +1,257 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+set -euo pipefail
+
+# Sends one turn to claude, agy, or vibe in a new session or, with -r, an
+# existing one. Prints harness, session_id, resume command, then the reply.
+# The prompt is the last argument, or stdin when absent.
+#
+# Usage: ask <claude|agy|vibe> [-r ID] [-m MODEL] [-e EFFORT]
+#            [--add-dir DIR]... [-t SECONDS] [--allow-edits] [PROMPT]
+
+usage() {
+  sed -n '9,10s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+[ $# -ge 1 ] || usage
+case "$1" in
+-h | --help) usage ;;
+claude | agy | vibe) harness=$1 && shift ;;
+*)
+  echo "ask: unknown harness '$1' (expected claude, agy, or vibe)" >&2
+  usage
+  ;;
+esac
+
+session=
+model=
+effort=
+timeout=540
+allow_edits=0
+dirs=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+  -r | --resume | -m | --model | -e | --effort | --add-dir | -t)
+    [ $# -ge 2 ] || usage
+    ;;
+  esac
+  case "$1" in
+  -r | --resume) session=$2 && shift 2 ;;
+  -m | --model) model=$2 && shift 2 ;;
+  -e | --effort) effort=$2 && shift 2 ;;
+  --add-dir) dirs+=(--add-dir "$2") && shift 2 ;;
+  -t) timeout=$2 && shift 2 ;;
+  --allow-edits) allow_edits=1 && shift ;;
+  -h | --help) usage ;;
+  --) shift && break ;;
+  -*) echo "ask: unknown flag $1" >&2 && usage ;;
+  *) break ;;
+  esac
+done
+
+case "$timeout" in
+'' | *[!0-9]*)
+  echo "ask: -t must be a positive integer (got '$timeout')" >&2
+  exit 2
+  ;;
+esac
+[ "$timeout" -gt 0 ] || {
+  echo "ask: -t must be greater than 0" >&2
+  exit 2
+}
+
+[ $# -le 1 ] || usage
+if [ $# -eq 1 ]; then prompt=$1; else prompt=$(cat); fi
+[ -n "$prompt" ] || usage
+
+# On a new session, frame the turn as a review unless edits were requested.
+if [ -z "$session" ] && [ "$allow_edits" -eq 0 ]; then
+  prompt="You are giving a second opinion. Answer directly in your reply (do not write a plan file) and do not modify files in the repository unless explicitly asked.
+
+$prompt"
+fi
+
+new_uuid() {
+  if [ -r /proc/sys/kernel/random/uuid ]; then
+    cat /proc/sys/kernel/random/uuid
+  elif command -v uuidgen >/dev/null 2>&1; then
+    uuidgen | tr '[:upper:]' '[:lower:]'
+  else
+    python3 -c 'import uuid; print(uuid.uuid4())'
+  fi
+}
+
+run_with_timeout() {
+  local secs=$1
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$secs" "$@"
+  else
+    "$@"
+  fi
+}
+
+ask_claude() {
+  # Allow invoking claude even from inside an existing Claude Code session.
+  unset CLAUDECODE
+
+  local args=(
+    -p
+    --output-format json
+    --permission-mode auto
+    --permission-prompts none
+  )
+  if [ -n "$session" ]; then
+    args+=(--resume "$session")
+  fi
+  if [ -n "$model" ]; then
+    args+=(--model "$model")
+  elif [ -z "$session" ]; then
+    args+=(--model opus)
+  fi
+  [ -z "$effort" ] || args+=(--effort "$effort")
+  [ "${#dirs[@]}" -eq 0 ] || args+=("${dirs[@]}")
+
+  local out rc=0 id
+  out=$(run_with_timeout "$timeout" claude "${args[@]}" <<<"$prompt") || rc=$?
+
+  if [ "$rc" -eq 124 ]; then
+    printf 'harness: claude\nsession_id: %s\n' "${session:-none}"
+    [ -z "$session" ] || printf 'resume: claude -r %s\n' "$session"
+    printf 'status: timed out\n\n'
+    exit 1
+  fi
+
+  if ! jq -e . >/dev/null 2>&1 <<<"$out"; then
+    printf 'ask: claude exited %s without JSON (session_id: %s):\n%s\n' \
+      "$rc" "${session:-none}" "$out" >&2
+    exit 1
+  fi
+
+  id=$(jq -r '.session_id // empty' <<<"$out")
+  session=${id:-$session}
+
+  jq -r '
+    "harness: claude",
+    "session_id: \($id | if . == "" then "none" else . end)",
+    (if $id != "" then "resume: claude -r \($id)" else empty end),
+    (select((.is_error // false) or ((.subtype // "success") != "success"))
+      | "status: \(.subtype // "error")"),
+    (select((.permission_denials // []) | length > 0)
+      | "denied: \([.permission_denials[] | (.tool_name // .tool // "unknown")] | unique | join(", "))"),
+    "",
+    (.result // "")
+  ' --arg id "$session" <<<"$out"
+
+  [ "$rc" -eq 0 ] && jq -e '(.is_error // false) == false
+    and (.subtype // "success") == "success"' >/dev/null <<<"$out"
+}
+
+ask_agy() {
+  local out rc=0
+
+  # Runs one agy turn on $1, in $session when set, within remaining timeout.
+  turn() {
+    local args=(
+      --print="$1"
+      --mode auto
+      --output-format json
+      --print-timeout "$((timeout - SECONDS))s"
+    )
+    if [ -n "$session" ]; then
+      args+=(--conversation "$session")
+    fi
+    if [ -n "$model" ]; then
+      args+=(--model "$model")
+    elif [ -z "$session" ]; then
+      args+=(--model gemini-4-neon-high)
+    fi
+    [ -z "$effort" ] || args+=(--effort "$effort")
+    [ "${#dirs[@]}" -eq 0 ] || args+=("${dirs[@]}")
+
+    local id
+    rc=0
+    out=$(agy "${args[@]}" </dev/null) || rc=$?
+    if ! jq -e . >/dev/null 2>&1 <<<"$out"; then
+      printf 'ask: agy exited %s without JSON (session_id: %s):\n%s\n' \
+        "$rc" "${session:-none}" "$out" >&2
+      exit 1
+    fi
+    id=$(jq -r '.conversation_id // empty' <<<"$out")
+    session=${id:-$session}
+  }
+
+  # Headless agy ends a turn at the first refused tool, with an empty response.
+  turn "$prompt"
+  for _ in 1 2; do
+    [ -n "$session" ] && [ "$rc" -eq 0 ] && [ "$SECONDS" -lt "$timeout" ] || break
+    jq -e '.status == "SUCCESS" and (.response // "" | test("\\S") | not)
+      and ((.denied_actions // []) | length > 0)' >/dev/null <<<"$out" || break
+    turn "That tool call was refused, and will be again in this session. Answer without it."
+  done
+
+  jq -r '
+    "harness: agy",
+    "session_id: \($id | if . == "" then "none" else . end)",
+    (if $id != "" then "resume: agy -r \($id)" else empty end),
+    (select(.status != "SUCCESS") | "status: \(.status)"),
+    (select(.finished_reason == "print_timeout") |
+      "status: timed out; the reply is partial"),
+    (select((.denied_actions // []) | length > 0) |
+      "denied: \([.denied_actions[].display_name] | join(", "))"),
+    "",
+    (.response // "")
+  ' --arg id "$session" <<<"$out"
+
+  # A print timeout can still report SUCCESS.
+  [ "$rc" -eq 0 ] && jq -e '.status == "SUCCESS"
+    and .finished_reason != "print_timeout"' >/dev/null <<<"$out"
+}
+
+tmp_prompt=
+trap 'rm -f "${tmp_prompt:-}"' EXIT
+
+ask_vibe() {
+  tmp_prompt=$(mktemp)
+  printf '%s' "$prompt" >"$tmp_prompt"
+
+  local args=(
+    --prompt-file "$tmp_prompt"
+    --output text
+    --trust
+    --approval-policy auto-approve
+    --time-limit "$timeout"
+  )
+  if [ -n "$session" ]; then
+    args+=(--resume "$session")
+  else
+    session=$(new_uuid)
+    args+=(--session-id "$session")
+    [ -z "$model" ] || args+=(--model "$model")
+    [ -z "$effort" ] || args+=(--thinking "$effort")
+  fi
+  [ "${#dirs[@]}" -eq 0 ] || args+=("${dirs[@]}")
+
+  local out rc=0
+  out=$(vibe "${args[@]}" </dev/null) || rc=$?
+
+  printf 'harness: vibe\nsession_id: %s\nresume: vibe --resume %s\n' \
+    "$session" "$session"
+  if [ "$rc" -eq 3 ]; then
+    printf 'status: timed out\n'
+  elif [ "$rc" -ne 0 ]; then
+    printf 'status: exited %s\n' "$rc"
+  fi
+  printf '\n%s\n' "$out"
+
+  return "$rc"
+}
+
+case "$harness" in
+claude) ask_claude ;;
+agy) ask_agy ;;
+vibe) ask_vibe ;;
+esac
