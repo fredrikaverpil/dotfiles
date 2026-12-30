@@ -27,7 +27,7 @@ For the other config, prefix every script with `APP=nvim-simple`.
 - Neovim reads the lockfile once per session and writes its copy back on any
   vim.pack change. One started before the commits must `:restart` before any
   vim.pack command, or it reverts the lockfile and the plugins.
-- The scripts in `.claude/skills/nvim-plugins-update/scripts/` (`$S` below) fetch,
+- The scripts in `.agents/skills/nvim-plugins-update/scripts/` (`$S` below) fetch,
   plan, review, apply and smoke-test. Read a script's header comment before
   its first use; don't rewrite what a script does. Each takes the run dir
   (`$RUN`, `<scratchpad>/nvim-plugins-update`) first and keeps its full output

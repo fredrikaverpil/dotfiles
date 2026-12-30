@@ -23,7 +23,7 @@ input in `flake.lock`).
 - Never rebuild or switch. `nix build` is fine; the user rebuilds.
 - Read `kaizen/docs/issues.md` with the Read tool first, so
   `kaizen/AGENTS.md` loads the kaizen docs.
-- The scripts in `.claude/skills/kaizen-update/scripts/` (`$S` below) do the
+- The scripts in `.agents/skills/kaizen-update/scripts/` (`$S` below) do the
   building, diffing and lookups. Read a script's header comment before its
   first use; don't rewrite what a script does. Each takes the run dir
   (`$RUN`, `<scratchpad>/kaizen-update`) first and keeps its full output

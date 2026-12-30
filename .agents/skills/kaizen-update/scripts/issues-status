@@ -156,4 +156,4 @@ echo
 echo "pins (renoir): $(jq -r 'to_entries | map("\(.key) \(.value // "absent")") | join(", ")' "$tmp/pins.json")"
 echo
 echo "upstream TODOs:"
-rg --hidden -n 'TODO: drop once' -g '!.git' -g '!*.md' -g '!.claude/skills/kaizen-update' . | sed 's/^/  /' || true
+rg --hidden -n 'TODO: drop once' -g '!.git' -g '!*.md' -g '!.agents/skills/kaizen-update' . | sed 's/^/  /' || true
