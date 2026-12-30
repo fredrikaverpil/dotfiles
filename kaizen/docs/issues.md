@@ -176,7 +176,7 @@ hosts.
 ### LightCraft lacks fixes for the X100VI
 
 - **Symptom:** `renoir` installs `lightcraft` 0.22.0 from nixpkgs (upstream
-  is at v0.23.0) in
+  is at v0.24.0) in
   [`nix/hosts/renoir/configuration.nix`](../../nix/hosts/renoir/configuration.nix)
   to test Fujifilm X100VI RAF files (40 MP X-Trans CMOS 5 HR, the same sensor
   as the X-T5). Fujifilm fixes reach `renoir` only via nixpkgs.
@@ -195,11 +195,12 @@ hosts.
     (`craft_develop::sensor::demosaic`); no replacement PR exists there yet.
   - Film simulations as looks
     ([#380](https://github.com/storytold/lightcraft/issues/380)):
-    [#3339](https://github.com/storytold/lightcraft/pull/3339) adds the eleven
-    X-T5 simulations (same sensor), building on the X-T4 looks in
-    [#2445](https://github.com/storytold/lightcraft/pull/2445). Reading the
-    film simulation from maker notes is left to
-    [#1209](https://github.com/storytold/lightcraft/pull/1209);
+    [#3339](https://github.com/storytold/lightcraft/pull/3339) (`d8a3d96`) adds
+    the eleven X-T5 simulations (same sensor), building on the X-T4 looks in
+    [#2445](https://github.com/storytold/lightcraft/pull/2445) (`f5d7a0d`); both
+    are merged (unreleased). Reading the film simulation from maker notes
+    ([#1209](https://github.com/storytold/lightcraft/pull/1209), `177a2fb`) was
+    released in v0.24.0;
     [#3330](https://github.com/storytold/lightcraft/pull/3330) was closed as
     overlapping with it.
   - AI denoise for X-Trans sensors, currently refused
@@ -211,8 +212,9 @@ hosts.
     ([#730](https://github.com/storytold/lightcraft/issues/730));
     [#2527](https://github.com/storytold/lightcraft/pull/2527) (`178a254`)
     reads it from the RAF's neutral multipliers, released in v0.23.0.
-- **Status:** Kelvin white balance released (v0.23.0, not yet in nixpkgs);
-  the rest open.
+- **Status:** Kelvin white balance (v0.23.0) and maker-note film simulation
+  reading (v0.24.0) released (not yet in nixpkgs); X-T4/X-T5 film simulations
+  merged (unreleased); the rest open.
 - **Drop when:** remove each bullet once nixpkgs ships a release containing it
   (verify via
   `nix eval --raw .#nixosConfigurations.renoir.pkgs.lightcraft.version` and
