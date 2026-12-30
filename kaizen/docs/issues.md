@@ -125,6 +125,23 @@ Status values: `open`, `merged (unreleased)`, `released (drop the workaround)`,
 - **Drop when:** a pinned Qt version preserves the list without the zero-width
   space.
 
+## Calendar
+
+### dux-calendar in nixpkgs lags upstream
+
+- **Workaround:** the `dux-calendar` input in [`flake.nix`](../../flake.nix),
+  whose `mkDcal` builds `dcal` in
+  [`nix/plugins/calendar/default.nix`](../nix/plugins/calendar/default.nix).
+- **Upstream:** nixpkgs'
+  [`dux-calendar`](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/du/dux-calendar/package.nix).
+- **Status:** `nixos-unstable` has 2.2.0, `nixos-stable` 2.1.2 (2026-12-30).
+  Both lack v2.2.2's `golang.org/x/net` bump for GO-2026-6860 and its CalDAV fix
+  that keeps the rest of a series when one day changes.
+- **Drop when:** `nixos-unstable` has 2.2.2 or later
+  (`nix eval --raw .#nixosConfigurations.renoir.pkgs.dux-calendar.version`);
+  then install `unstable.dux-calendar` on every host, remove the input, and
+  check that both kaizen hosts build and that the calendar still syncs.
+
 ## Outside kaizen
 
 Workarounds in the repository's `nix/` and `stow/` trees carried by kaizen
