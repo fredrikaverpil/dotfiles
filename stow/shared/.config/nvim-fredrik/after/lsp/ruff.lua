@@ -9,7 +9,7 @@ return {
     ".git",
   },
   on_attach = function(client)
-    -- Disable hover in favor of basedpyright
+    -- Disable hover in favor of ty
     client.server_capabilities.hoverProvider = false
   end,
   -- HACK: explicitly setting offset encoding:

@@ -11,7 +11,6 @@ require("lazyload").on_vim_enter(function()
     gha = { "actionlint" },
     markdown = { "rumdl" }, -- "markdownlint" },
     proto = { "protolint" },
-    python = { "mypy" },
     terraform = { "terraform_validate", "tflint" },
     tf = { "terraform_validate", "tflint" },
     yaml = { "yamllint" },

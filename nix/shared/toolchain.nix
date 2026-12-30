@@ -28,7 +28,6 @@ with unstable;
   # LSPs, formatters, linters; the trailing comment is the language/tool.
   actionlint # yaml (github actions)
   api-linter # protobuf
-  basedpyright # python
   bash-language-server # bash
   biome # json
   buf # protobuf
@@ -48,7 +47,6 @@ with unstable;
   vscode-langservers-extracted # json (json-lsp)
   lua-language-server # lua
   markdownlint-cli # markdown
-  mypy # python
   nil # nix
   prettier # typescript/javascript
   protolint # protobuf
@@ -63,6 +61,7 @@ with unstable;
   tflint # terraform
   tombi # toml
   ts_query_ls # query
+  ty # python
   vtsls # typescript
   yaml-language-server # yaml
   yamlfmt # yaml

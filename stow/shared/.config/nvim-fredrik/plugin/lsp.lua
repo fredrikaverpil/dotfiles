@@ -18,7 +18,6 @@ require("lazyload").on_vim_enter(function()
   end
 
   local servers = {
-    "basedpyright",
     "bashls",
     "buf_ls",
     "dockerls",
@@ -36,6 +35,7 @@ require("lazyload").on_vim_enter(function()
     "terraformls",
     "tombi",
     "ts_query_ls",
+    "ty",
     "vtsls",
     "yamlls",
     "zls",
