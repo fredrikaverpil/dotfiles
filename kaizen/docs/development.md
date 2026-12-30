@@ -217,8 +217,10 @@ every kaizen host; `compositor-test` also validates each host's niri
   a primed panel drops to on-demand), temporarily lifts the curtain, and
   refuses while locked. Keys use XKB names (`Return`, `ctrl+k`, `shift+Tab`—note
   `shift+Tab` arrives as `Tab` with `Shift`, not `Backtab`). Put any key that
-  dismisses or shifts focus (like `Esc`) last. niri drops virtual-keyboard
-  input before compositor binds, so `kaizen keys` cannot test compositor binds.
+  dismisses or shifts focus (like `Esc`) last. From 26.12, niri runs its
+  binds on virtual-keyboard input, so a chord bound in niri triggers the bind
+  instead of reaching the layer or window; 26.04 (wily) drops such input before
+  its binds.
 - **Keyboard testing for windows (`kaizen keys --window`):** Run
   `kaizen keys --window ID KEY...` to focus a window (such as a plugin app),
   send keys only while that window is focused and no layer holds the keyboard,
