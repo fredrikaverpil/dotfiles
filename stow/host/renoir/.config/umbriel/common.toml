@@ -46,26 +46,34 @@ unfocused = "#00000000"
 gap = 8
 
 # Named, so they persist and app rules can place windows on them.
+# They live on DP-1 while it is connected, else on another output (eDP-1).
 [[workspace]]
 name = "1"
+home_output = "DP-1"
 
 [[workspace]]
 name = "2"
+home_output = "DP-1"
 
 [[workspace]]
 name = "3"
+home_output = "DP-1"
 
 [[workspace]]
 name = "4"
+home_output = "DP-1"
 
 [[workspace]]
 name = "5"
+home_output = "DP-1"
 
 [[workspace]]
 name = "6"
+home_output = "DP-1"
 
 [[workspace]]
 name = "7"
+home_output = "DP-1"
 
 [[window_rule]]
 match.app_id = "^com\\.mitchellh\\.ghostty$"
