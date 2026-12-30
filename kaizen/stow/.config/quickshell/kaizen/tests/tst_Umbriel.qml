@@ -25,6 +25,8 @@ TestCase {
             {
                 tag: "focus workspace",
                 got: Umbriel.focusWorkspace(3, "DP-1"),
+                // BUG: umbriel rejects --output with a bare number, which is a
+                // name; expected "--index", "3", "--output", "DP-1".
                 want: ["umbriel", "msg", "workspace-switch", "3", "--output", "DP-1"]
             },
             {
