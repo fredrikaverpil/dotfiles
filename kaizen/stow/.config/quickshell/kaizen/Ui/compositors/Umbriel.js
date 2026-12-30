@@ -26,7 +26,7 @@ var closeWindowAction = "window-close";
 var focusOutput =
   'index=$(umbriel workspaces --json | jq -er --arg output "$1" ' +
   "'first(.[] | select(.output == $output and .active).index)') && " +
-  'umbriel msg workspace-switch "$index" --output "$1" >/dev/null';
+  'umbriel msg workspace-switch --index "$index" --output "$1" >/dev/null';
 
 // The focused workspace's window, which keeps its place while a layer surface
 // holds the keyboard.
@@ -203,7 +203,7 @@ function readBinds(file, home, read, seen) {
 }
 
 function focusWorkspace(id, output) {
-  return msg(["workspace-switch", String(id), "--output", output]);
+  return msg(["workspace-switch", "--index", String(id), "--output", output]);
 }
 
 // Focuses the active window whose app id matches pattern, else the first;
