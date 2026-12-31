@@ -57,6 +57,11 @@
       "src": "https://github.com/hat0uma/csvview.nvim",
       "version": ">=0.0.0"
     },
+    "diffbandit.nvim": {
+      "rev": "dfddfdecb0c22738c2f23cb24a6eb4b7bb8f0d5f",
+      "src": "https://github.com/CoreyKaylor/diffbandit.nvim",
+      "version": ">=0.0.0"
+    },
     "friendly-snippets": {
       "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1",
       "src": "https://github.com/rafamadriz/friendly-snippets"
