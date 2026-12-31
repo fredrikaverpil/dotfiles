@@ -59,6 +59,10 @@ it via `-m MODEL` and `-e EFFORT` (`ask` translates these to each CLI's flags:
 
 ## Asking
 
+- Invoke the `ask` script using its literal expanded path (e.g.
+  `/home/fredrik/.claude/skills/second-opinion/scripts/ask` rather than
+  `~/.claude/...`) and as a standalone command without `&&` or `$(...)` so
+  prefix-based command approvals continue to match.
 - Run from the current directory, without `cd`: the consulted model works in it,
   can read repo files, run verification commands (e.g. `git diff`, tests), and
   search the web. Point it at files instead of pasting their contents.

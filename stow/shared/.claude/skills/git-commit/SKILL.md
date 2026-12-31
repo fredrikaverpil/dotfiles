@@ -69,6 +69,9 @@ Write commit messages following the Conventional Commits specification.
    with a Linear-compatible
    ["magic word"](https://linear.app/docs/github#magic-words) verb before it
    (e.g., `fixes XY-123` or `r). If there isn't one, ask whether to create one.
+8. Keep `git add` and `git commit` as separate commands (do not chain with
+   `&&`), and write multi-line commit messages to a file and pass
+   `git commit -F <file>` so prefix-based command approvals continue to match.
 
 ## Breaking Changes
 
