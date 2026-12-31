@@ -47,6 +47,9 @@ in
     };
     programs.system-config-printer.enable = true;
 
+    # Sift's tracker, which claude.ai loads in Claude Desktop and in browsers.
+    networking.hosts = lib.genAttrs [ "0.0.0.0" "::" ] (_: [ "s-cdn.anthropic.com" ]);
+
     xdg.mime.defaultApplications =
       lib.genAttrs [
         "image/png"
