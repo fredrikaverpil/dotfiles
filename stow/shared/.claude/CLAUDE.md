@@ -167,42 +167,44 @@ deprecations, missing features etc.
 
 ## Post-quantum cryptography
 
-The NSA's advisory (2026-12-01) urges an immediate transition to post-quantum
-cryptography and lists elliptic curves other than P-384 and P-521 as not
-approved in CNSA 1.0/2.0. Filippo Valsorda
-(https://words.filippo.io/nsa-advisory/) reads it as signaling classical attacks
-on 256-bit curves: P-256 (ECDH, ECDSA) and Curve25519 (X25519, Ed25519). Quantum
-computers threaten all classical public-key algorithms. Transition both now: key
-exchange first, against harvest-now-decrypt-later, and signatures right after,
-against active forgery. Symmetric ciphers and hashes stay safe at adequate
-sizes.
+Transition to post-quantum cryptography now: undisclosed mathematical findings
+(flagged by NSA/CISA/NIST/ODNI/ONCD in 2026-12) put several classical
+public-key algorithms at near-term risk, and quantum computers threaten all of
+them. Prioritize key exchange first (against harvest-now-decrypt-later) and
+signatures right after (against active forgery). Symmetric ciphers and hashes
+stay safe at adequate sizes.
 
-- When implementing, follow CNSA 2.0 (as of 2026-12): ML-KEM-1024 for key
-  exchange, ML-DSA-87 for signatures, LMS or XMSS for firmware and software
-  signing, AES-256, and SHA-384 or SHA-512. CNSA 2.0 and NIST's post-quantum
-  standards are authoritative: when choosing algorithms, check NIST's current
-  standards (https://csrc.nist.gov/projects/post-quantum-cryptography) and tell
-  me if they differ from this list. CNSA 2.0 sources (nsa.gov,
+- Prefer CNSA 2.0: ML-KEM-1024 for key exchange, ML-DSA-87 for signatures, LMS
+  or XMSS for firmware/software signing, AES-256, and SHA-384 or SHA-512. When
+  unsure or designing something new, check NIST's current transition timelines
+  (<https://csrc.nist.gov/projects/crypto-transitions/timelines>) and tell me
+  if an algorithm listed here is deprecated or disallowed (NIST defaults to
+  ML-KEM-768 and ML-DSA-65; prefer the CNSA sizes). CNSA 2.0 sources (nsa.gov,
   media.defense.gov) block automated fetches, so don't claim to have checked
   them.
 - Where a library, protocol or peer only offers smaller NIST post-quantum
-  parameter sets or hybrids instead of ML-KEM-1024 or ML-DSA-87 (e.g.
-  `X25519MLKEM768` in TLS, `ssh-mldsa44-ed25519` in OpenSSH), use them and say
-  so. Hybrid key exchanges follow RFC 10024.
-- Use vetted libraries; never implement the algorithms yourself.
-- If the platform, protocol or library offers no post-quantum option (e.g. JWT,
-  Web PKI certificates), say so and ask before falling back to a classical
-  algorithm, proposing for signatures, in order: RSA (3072 bits or more), P-384,
-  RSA-2048 (legacy only); for key exchange: ECDH with P-384 or P-521. Never
-  P-256 or Curve25519 alone. Chrome intends to stop trusting Web PKI CA keys
-  using ECDSA P-256 on 2027-03-15.
+  parameter sets or hybrids (e.g. `X25519MLKEM768` in TLS, `ssh-mldsa44-ed25519`
+  in OpenSSH), use them and say so. In TLS 1.3, hybrids follow RFC 10024;
+  prefer `SecP384r1MLKEM1024` where both peers support it.
+- Use vetted libraries; never implement cryptography yourself.
+- If the platform, protocol or library offers no post-quantum option (e.g. Web
+  PKI certificates, or a JWT library without RFC 9964 ML-DSA), say so and ask
+  before falling back to a classical algorithm, proposing for signatures, in
+  order: RSA (3072 bits or more), P-384, RSA-2048 (legacy only); for key
+  exchange: ECDH with P-384 or P-521. Never P-256 or Curve25519 alone: NIST
+  disallows curves under 384 bits after 2027-12-31 (except legacy verification
+  and decryption) and Chrome intends to stop trusting Web PKI CA keys using
+  ECDSA P-256 on 2027-03-15. RSA, P-384 and P-521 are deprecated after 2028 and
+  planned to be disallowed after 2032.
 - Keep algorithms swappable: attacks on ECC and RSA may improve soon.
 - When code, config or dependencies use vulnerable algorithms, point them out
   and say where; don't change them unless I ask. A classical public-key
   algorithm inside a post-quantum hybrid is fine.
-  - Urgent: P-256 (ECDH, ECDSA), Curve25519 (X25519, Ed25519), other elliptic
-    curves of 256 bits or less (e.g. secp256k1, P-224, brainpoolP256r1), DSA,
-    RSA and DH under 2048 bits, SHA-1 and MD5.
-  - Interim only: RSA and DH (3072 bits or more; 2048 bits for legacy only),
-    P-384, P-521, larger curves outside CNSA (e.g. X448, Ed448,
-    brainpoolP384r1), and AES-128.
+  - Immediate: DSA, FIPS 186-type / small-subgroup DH groups (e.g. IKE groups
+    22-24), pairing-based ECC (e.g. BLS12-381, BN254), RSA and DH under 2048
+    bits, SHA-1 and MD5.
+  - Urgent: P-256 (ECDH, ECDSA), Curve25519 (X25519, Ed25519), and all other
+    elliptic curves except P-384 and P-521 (e.g. secp256k1, brainpool, X448,
+    Ed448).
+  - Interim only: RSA and safe-prime DH (3072 bits or more; 2048 bits for
+    legacy only), P-384 and P-521.
