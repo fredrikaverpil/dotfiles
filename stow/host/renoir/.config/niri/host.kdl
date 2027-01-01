@@ -1,0 +1,11 @@
+// Included last by config.kdl on renoir only, so its rules override
+// config.kdl's and kaizen.kdl's.
+
+// Blurring a 4K window is too much for the iGPU.
+window-rule {
+    match app-id=r#"^com\.mitchellh\.ghostty$"#
+
+    background-effect {
+        blur false
+    }
+}

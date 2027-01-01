@@ -12,6 +12,10 @@ font-variation-italic =
 font-variation-italic = wght=400
 
 
+# Blur triples the GPU cost of each redraw, which lags at 4K on an iGPU:
+# https://github.com/ghostty-org/ghostty/discussions/15370
+background-blur = false
+
 # `main` pins the quick terminal to the primary output; `mouse` leaves the
 # output to the compositor, which picks the focused one.
 quick-terminal-screen = mouse

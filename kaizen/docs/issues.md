@@ -272,6 +272,23 @@ hosts.
 - **Drop when:** every host runs a Neovim release with the fix, and the script
   in the issue exits with 0.
 
+### Ghostty's background blur overloads an integrated GPU at 4K
+
+- **Symptom:** With `background-blur` on, each redraw costs Ghostty 1.4.0 about
+  three times as much GPU time. On `renoir` at 4K, a spinner alone takes the GPU
+  to 82%, and the pointer and typing lag.
+- **Workaround:** `background-blur = false` in
+  [`config-linux`](../../stow/platform/Linux/.config/ghostty/config-linux), and
+  `blur false` for Ghostty in `renoir`'s
+  [`host.kdl`](../../stow/host/renoir/.config/niri/host.kdl), since niri's own
+  blur adds to the load.
+- **Upstream:**
+  [ghostty discussion #15370](https://github.com/ghostty-org/ghostty/discussions/15370);
+  its author has an unsubmitted patch that uses `GtkGraphicsOffload`.
+- **Status:** open.
+- **Drop when:** a Ghostty release makes blur cheap enough that `renoir` stays
+  smooth at 4K while an agent is working.
+
 ## Limitations
 
 - `qmlls` hover (`K`) is empty: it only displays Qt docs passed via `qmlls -d`,
