@@ -47,6 +47,17 @@ require("lazyload").on_vim_enter(function()
     end
   end
 
+  -- Show one CLI window at a time.
+  local open_win = terminal.open_win
+  function terminal:open_win()
+    for _, other in pairs(terminal.terminals) do
+      if other ~= self then
+        other:hide()
+      end
+    end
+    open_win(self)
+  end
+
   -- Keymaps
   local map = vim.keymap.set
 
@@ -81,8 +92,4 @@ require("lazyload").on_vim_enter(function()
   map({ "n", "x" }, "<leader>ap", function()
     require("sidekick.cli").prompt()
   end, { desc = "Sidekick Select Prompt" })
-
-  map("n", "<leader>ac", function()
-    require("sidekick.cli").toggle({ name = "claude", focus = true })
-  end, { desc = "Sidekick Toggle Claude" })
 end)
