@@ -50,6 +50,16 @@ Write comments as terse as possible. Describe only the code as it stands now —
 never the change, the previous behavior, or what something used to do. Git
 covers the history.
 
+- Give a symbol (function, type, constant etc.), public/exported or private, a
+  doc comment when its name and signature don't convey its purpose. Follow the
+  language's doc comment format.
+- In a doc comment, say what the symbol is for and why it exists, not how it
+  works.
+- Inside a body, comment only what the code can't show, such as a constraint or
+  a non-obvious reason. Try a clearer name or simpler code first.
+- A comment must make sense to someone who sees only the code. Leave out context
+  from the conversation or task.
+
 ## Missing tools
 
 When a tool is missing (e.g. to run tests or linters), run it ad hoc instead of
