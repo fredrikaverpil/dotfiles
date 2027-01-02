@@ -31,6 +31,7 @@ require("lazyload").on_vim_enter(function()
   -- Workaround for upstream nvim-dap bug: dap.restart() does not clear
   -- session.stopped_thread_id, causing auto_continue_if_many_stopped to
   -- resume the restarted session if the breakpoint hits on a new goroutine.
+  -- See https://codeberg.org/mfussenegger/nvim-dap/issues/67
   dap.listeners.after.restart["reset_stopped_thread"] = function(session)
     session.stopped_thread_id = nil
   end
