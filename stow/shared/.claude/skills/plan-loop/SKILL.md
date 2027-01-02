@@ -30,8 +30,12 @@ Keep the plan details in a plan note, stored where my instructions say, and
 reference it from the repo's `PLAN.md`. The note is the source of truth that
 survives `/clear`:
 
-- Goal, decisions made (with a short why), open questions.
+- Goal, decisions made (with a short why, including rejected alternatives when
+  non-obvious), open questions.
 - Steps as a checklist.
+- Tests (mapping each test to the specific break only it catches) and
+  Verification (what to run outside unit tests to confirm the change works),
+  when applicable.
 - Key files to re-read when resuming.
 
 Update it as soon as a decision is made, not only after a step.
@@ -53,7 +57,9 @@ reported).
 2. Check context usage (see [Agents](#agents)) and estimate what the first
    unticked step will add. If that would take the context well past the limit,
    stop and ask me to run `/clear`, then `/plan-loop`; if the step alone would,
-   propose splitting it. Otherwise implement the step.
+   propose splitting it. Otherwise execute the step using `implement-step`
+   (you may skip its blind review pass on trivial, mechanical steps unless the
+   step ran past the context limit).
 3. Update the plan note: tick the step once its commits land, record decisions
    and findings, name the next step.
 4. Re-read all of the plan note for contradictory or outdated passages and fix
