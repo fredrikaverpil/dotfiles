@@ -55,6 +55,10 @@ var (
 	keyringInvalid = regexp.MustCompile(`^gkr-pam: the password for the login keyring was invalid\.`)
 )
 
+// QtSvg truncates auto-traced app icon paths that exceed its element cap (such
+// as Storyteller's icons) when the launcher renders desktop entries.
+var svgPathTruncated = regexp.MustCompile(`^\s*WARN qt\.svg: Invalid path data; path truncated\.$`)
+
 // Command reports the kaizen units' warnings and errors, and what is out of
 // order.
 type Command struct {
@@ -244,7 +248,7 @@ func logFindings(entries []state.Entry, units []unit) []finding {
 	var keys []key
 	for _, e := range joinDBusErrors(dropMistypedPasswords(entries)) {
 		level := severity(e)
-		if level == "" {
+		if level == "" || svgPathTruncated.MatchString(e.Message) {
 			continue
 		}
 		// The failed-unit check reports what systemd says about the failure.

@@ -1068,3 +1068,47 @@ func TestSeverity(t *testing.T) {
 		})
 	}
 }
+
+func TestLogFindingsSVGPathTruncated(t *testing.T) {
+	ts := base.Add(5 * time.Second)
+	ms := ts.UnixMilli()
+	for _, tt := range []struct {
+		name    string
+		entries []state.Entry
+		want    []finding
+	}{
+		{
+			name: "suppressed",
+			entries: []state.Entry{{
+				Time:     ts,
+				UserUnit: "kaizen-shell.service",
+				Message:  "  WARN qt.svg: Invalid path data; path truncated.",
+				Priority: 6,
+			}},
+			want: []finding{},
+		},
+		{
+			name: "other qt.svg warning kept",
+			entries: []state.Entry{{
+				Time:     ts,
+				UserUnit: "kaizen-shell.service",
+				Message:  "  WARN qt.svg: Cannot open file 'missing.svg'",
+				Priority: 6,
+			}},
+			want: []finding{{
+				Source:  "log",
+				ID:      "log",
+				Level:   "WARN",
+				Unit:    "kaizen-shell",
+				Message: "WARN qt.svg: Cannot open file 'missing.svg'",
+				Count:   1,
+				First:   ms,
+				Last:    ms,
+			}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.DeepEqual(t, logFindings(tt.entries, nil), tt.want)
+		})
+	}
+}
