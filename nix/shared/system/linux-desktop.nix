@@ -21,6 +21,10 @@ in
 # Apps and defaults every desktop host wants. The desktop session (kaizen) is
 # imported separately.
 {
+  imports = [
+    ./flatpak.nix
+  ];
+
   options = {
     host.chromiumFeatures = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -30,6 +34,9 @@ in
   };
 
   config = {
+    # Flatpak apps shared by every NixOS desktop host (mergeable with host configs).
+    services.flatpak.packages = [ ];
+
     # gnome-keyring would also start gcr-ssh-agent as the SSH agent.
     services.gnome.gcr-ssh-agent.enable = false;
     # Nautilus's trash, network locations and removable media.

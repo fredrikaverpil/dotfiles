@@ -92,6 +92,22 @@
     PROTON_PASS_LINUX_KEYRING = "dbus";
   };
 
+  # Host-only Flatpak apps; shared ones live in nix/shared/system/linux-desktop.nix.
+  services.flatpak = {
+    remotes = [
+      {
+        name = "GeForceNOW";
+        location = "https://international.download.nvidia.com/GFNLinux/flatpak/geforcenow.flatpakrepo";
+      }
+    ];
+    packages = [
+      {
+        appId = "com.nvidia.geforcenow";
+        origin = "GeForceNOW";
+      }
+    ];
+  };
+
   # Host-only system packages; shared ones live in nix/shared/system/.
   environment.systemPackages = with pkgs; [
     (withGnomeLibsecret ente-desktop)

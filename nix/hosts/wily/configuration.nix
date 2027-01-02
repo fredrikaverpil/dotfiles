@@ -102,6 +102,9 @@
   # socket exists only while the app runs.
   environment.sessionVariables.SSH_AUTH_SOCK = "$HOME/.1password/agent.sock";
 
+  # Host-only Flatpak apps; shared ones live in nix/shared/system/linux-desktop.nix.
+  services.flatpak.packages = [ ];
+
   # Host-only system packages; shared ones live in nix/shared/system/.
   environment.systemPackages = [
     # Starts to the tray, so the SSH agent is up from login.

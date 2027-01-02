@@ -61,6 +61,7 @@
       url = "github:duxlabs-dev/dux-calendar";
       inputs.nixpkgs.follows = "nixos-unstable";
     };
+    nix-flatpak.url = "github:gmodena/nix-flatpak";
     diffbandit = {
       url = "github:CoreyKaylor/diffbandit";
       flake = false;
