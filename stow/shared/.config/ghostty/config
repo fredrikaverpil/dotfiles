@@ -29,8 +29,12 @@ macos-titlebar-style = tabs
 macos-titlebar-proxy-icon = hidden
 macos-option-as-alt = true
 
-background-opacity = 0.9
-background-blur-radius = 40
+
+# Blur triples the GPU cost of each redraw, which lags at 3K on an iGPU:
+# https://github.com/ghostty-org/ghostty/discussions/15370
+background-blur = false
+# background-blur-radius = 40
+# background-opacity = 0.9
 
 # Padding takes the nearest cell's background, so a translucent strip does not
 # show around apps with their own background (Neovim); balance spreads the
