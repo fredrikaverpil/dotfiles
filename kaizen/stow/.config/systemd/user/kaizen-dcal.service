@@ -6,7 +6,8 @@
 Description=Dux Calendar sync and reminders
 ConditionPathExists=%h/.config/kaizen/plugins/calendar.jsonc
 PartOf=graphical-session.target
-After=dbus.socket kaizen-shell.service wayland-session-waitenv.service
+# Wait for StatusNotifierWatcher so dcal's Qt tray icon does not race the shell.
+After=dbus.socket kaizen-shell.service kaizen-tray-ready.service wayland-session-waitenv.service
 # Retry indefinitely, e.g. while the keyring is not yet unlocked.
 StartLimitIntervalSec=0
 
@@ -25,4 +26,4 @@ Slice=app.slice
 UMask=0077
 
 [Install]
-WantedBy=kaizen-session.target
+WantedBy=kaizen-session-xdg-autostart.target
