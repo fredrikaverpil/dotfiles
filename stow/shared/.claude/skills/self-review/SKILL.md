@@ -15,6 +15,19 @@ diff — the surrounding code is what says whether the change belongs. Report
 everything you find and fix what matters; don't self-censor to only the severe
 findings.
 
+## Execution mode
+
+- **Default (blind):** run the review in a fresh read-only subagent so the
+  reviewer has none of this conversation's reasoning. Pass it only the commit
+  range (or working-tree diff if uncommitted — prefer reviewing committed
+  changes so the target does not shift), the plan note path (if any), and the
+  criteria and laziness ladder below. Once the subagent reports back, present
+  its findings and fix what matters.
+- **Same-context (when requested):** if the user asks to run the review in the
+  current context (e.g. inline / without a subagent), or if the session was
+  just cleared via `/clear` specifically to run this review, perform it
+  directly in this session.
+
 ## Review criteria
 
 Beyond the obvious ones, weigh these — they are the ones most often missed:
