@@ -238,27 +238,6 @@ hosts.
   `gh api repos/storytold/lightcraft/compare/SHA...vX.Y.Z --jq .status`);
   remove this entry once none remain or if `renoir` drops `lightcraft`.
 
-### Lumo Desktop is not in nixpkgs
-
-- **Workaround:** `renoir` builds Proton's Lumo Desktop from source with
-  [`nix/hosts/renoir/proton-lumo/`](../../nix/hosts/renoir/proton-lumo/), a
-  copy of the PR's `package.nix` and `disable-updater.patch` at `7761633`,
-  without its NixOS test and update script. Bump it by hand, since the in-app
-  updater is patched out.
-- **Upstream:**
-  [NixOS/nixpkgs#589916](https://github.com/NixOS/nixpkgs/pull/589916)
-  (`proton-lumo: init at 0.5.11`); package request
-  [numtide/llm-agents.nix#12987](https://github.com/numtide/llm-agents.nix/issues/12987).
-- **Status:** open.
-- **Drop when:**
-  `nix eval --raw .#nixosConfigurations.renoir.pkgs.proton-lumo.version`
-  succeeds, or llm-agents ships `proton-lumo`; then replace the `callPackage`
-  in
-  [`nix/hosts/renoir/configuration.nix`](../../nix/hosts/renoir/configuration.nix)
-  with `proton-lumo` (or `llmAgents = [ "proton-lumo" ]` in
-  [`users/fredrik.nix`](../../nix/hosts/renoir/users/fredrik.nix)) and delete
-  the directory.
-
 ### Neovim aborts when a window in a background tab is changed
 
 - **Workaround:** `fix_cursorline` override in
