@@ -22,6 +22,7 @@
     pngpaste # for obsidian, macOS-only
     slides
     chafa # Required for showing images in slides
+    diffbandit
   ];
 
   llmAgents = [

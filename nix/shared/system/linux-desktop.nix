@@ -208,6 +208,7 @@ in
       zed-editor
       lumen
       hunk
+      diffbandit
     ];
   };
 }

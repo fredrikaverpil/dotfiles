@@ -61,6 +61,22 @@
         "type": "github"
       }
     },
+    "diffbandit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798859098,
+        "narHash": "sha256-4Dsh0x6CNQD6U4JgOZEOjPKFAeoB8RF89bPbEhzIScM=",
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit",
+        "rev": "089a3e495bd1283fabe94fd90280125f15f5a470",
+        "type": "github"
+      },
+      "original": {
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -433,6 +449,7 @@
     },
     "root": {
       "inputs": {
+        "diffbandit": "diffbandit",
         "disko": "disko",
         "dux-calendar": "dux-calendar",
         "home-manager-darwin-unstable": "home-manager-darwin-unstable",

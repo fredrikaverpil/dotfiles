@@ -1,4 +1,5 @@
 # Combines all overlays into a single overlay function
+{ inputs }:
 final: prev: {
   # NOTE: Chromium and Electron pick their secret store from XDG_CURRENT_DESKTOP and do not
   # recognise niri. They fall back to basic_text: a hardcoded key, and apps using safeStorage
@@ -30,6 +31,33 @@ final: prev: {
         done
       '';
     };
+
+  diffbandit = final.rustPlatform.buildRustPackage {
+    pname = "diffbandit";
+    version = inputs.diffbandit.shortRev or "dev";
+    src = inputs.diffbandit;
+    cargoLock.lockFile = "${inputs.diffbandit}/Cargo.lock";
+    cargoBuildFlags = [
+      "-p"
+      "diffbandit"
+    ];
+    cargoTestFlags = [
+      "-p"
+      "diffbandit"
+    ];
+    nativeCheckInputs = [ final.git ];
+    # These two tests assume a live .git checkout / ambient environment unavailable in the Nix sandbox.
+    checkFlags = [
+      "--skip=app::tests::log_pagination_scroll_filter_and_drift_reread"
+      "--skip=app::tests::pr_browser_review_scopes_threads_ci_logs_and_atomic_submit"
+    ];
+    meta = {
+      description = "Standalone terminal diff, 3-way merge, and Git / Jujutsu workbench";
+      homepage = "https://github.com/CoreyKaylor/diffbandit";
+      license = final.lib.licenses.asl20;
+      mainProgram = "diffbandit";
+    };
+  };
 }
 # Add other overlays here as needed by merging their results
 # // (import ./other-overlay.nix final prev)

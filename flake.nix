@@ -61,6 +61,10 @@
       url = "github:duxlabs-dev/dux-calendar";
       inputs.nixpkgs.follows = "nixos-unstable";
     };
+    diffbandit = {
+      url = "github:CoreyKaylor/diffbandit";
+      flake = false;
+    };
   };
 
   outputs =
@@ -69,7 +73,7 @@
       lib = import ./nix/lib { inherit inputs; };
     in
     {
-      overlays.default = import ./nix/shared/overlays;
+      overlays.default = import ./nix/shared/overlays { inherit inputs; };
 
       # `nixpkgs`/`nix-darwin`/`nixos-raspberrypi` builds the system (`pkgs`);
       # `channels` is for explicit `stable.<pkg>`/`unstable.<pkg>` picks and

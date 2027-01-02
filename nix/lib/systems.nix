@@ -12,7 +12,7 @@
         inherit inputs channels;
       };
       modules = [
-        { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
+        { nixpkgs.overlays = [ (import ../shared/overlays { inherit inputs; }) ]; }
         home-manager.darwinModules.home-manager
         ./users.nix
         ../shared/system/darwin.nix
@@ -35,7 +35,7 @@
         inherit inputs channels;
       };
       modules = [
-        { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
+        { nixpkgs.overlays = [ (import ../shared/overlays { inherit inputs; }) ]; }
         home-manager.nixosModules.home-manager
         ./users.nix
         ../shared/system/common.nix
@@ -64,7 +64,7 @@
         inherit inputs nixos-raspberrypi channels;
       };
       modules = [
-        { nixpkgs.overlays = [ (import ../shared/overlays) ]; }
+        { nixpkgs.overlays = [ (import ../shared/overlays { inherit inputs; }) ]; }
         disko.nixosModules.disko
         home-manager.nixosModules.home-manager
         ./users.nix
