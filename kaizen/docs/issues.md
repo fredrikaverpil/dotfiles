@@ -267,10 +267,13 @@ hosts.
   opening a tab from lazygit or codediff crashes Neovim while a sidekick CLI is
   open.
 - **Upstream:**
-  [neovim#43432](https://github.com/neovim/neovim/issues/43432).
-- **Status:** open. Affects 0.12.5 through nightly.
-- **Drop when:** every host runs a Neovim release with the fix, and the script
-  in the issue exits with 0.
+  [neovim#43432](https://github.com/neovim/neovim/issues/43432), closed by PR
+  [neovim#43697](https://github.com/neovim/neovim/pull/43697) (`022726f`).
+- **Status:** merged (unreleased); latest release is v0.13.0. Milestoned for
+  0.13.1 (auto-backport to `release-0.13` failed to cherry-pick cleanly).
+- **Drop when:** every host runs Neovim 0.13.1 (or a nightly containing
+  `022726f`), and the script in the issue exits with 0; then remove the
+  `fix_cursorline` override in `sidekick.lua`.
 
 ### Ghostty's background blur overloads an integrated GPU at 4K
 
